@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Setup and pairing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:24px 20px 28px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:16px}
+.muted{color:#5E5D58}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;font-family:inherit;box-sizing:border-box;border:0;width:100%}
+.choice{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:16px;border-radius:16px;border:1px solid #D6D3CB;background:#fff;font:inherit;color:#1A1A18;cursor:pointer;width:100%}
+.link{background:none;border:0;padding:8px 0;min-height:44px;font:inherit;font-size:14px;color:#1D4ED8;cursor:pointer}
+.big{font-size:28px;font-weight:700;line-height:1.2;margin:0}
+</style>
+</helmet>
+<div class="scr">
+  <div class="body">
+    <sc-if value="{{v.signin}}" hint-placeholder-val="{{ true }}">
+      <div style="flex: 1"></div>
+      <h1 class="big">Money Date</h1>
+      <div style="font-size: 17px; line-height: 1.45">Once a month, 15 minutes together. Swipe Mine or Ours, fill your savings funds, see what's coming.</div>
+      <div class="muted" style="font-size: 14px">Your personal spending never leaves your phone.</div>
+      <div style="flex: 1"></div>
+      <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{toChoose}}">Continue with Apple</button>
+      <button class="btn" style="background: #fff; color: #1A1A18; border: 1px solid #D6D3CB" onClick="{{toChoose}}">Continue with Google</button>
+    </sc-if>
+
+    <sc-if value="{{v.choose}}" hint-placeholder-val="{{ false }}">
+      <h1 class="big">Set up your household</h1>
+      <div class="muted" style="font-size: 15px">One of you creates it. The other joins by scanning a code.</div>
+      <button class="choice" onClick="{{toCreate}}"><span style="font-weight: 700; font-size: 17px">Create a household</span><span class="muted" style="font-size: 14px">You'll show a QR code to your partner</span></button>
+      <button class="choice" onClick="{{toScan}}"><span style="font-weight: 700; font-size: 17px">Join my partner</span><span class="muted" style="font-size: 14px">Scan the code on their phone</span></button>
+    </sc-if>
+
+    <sc-if value="{{v.create}}" hint-placeholder-val="{{ false }}">
+      <h1 class="big">Show this to your partner</h1>
+      <div class="muted" style="font-size: 15px">They open Money Date, tap “Join my partner” and scan.</div>
+      <div class="card" style="display: flex; justify-content: center; padding: 28px">
+        <div role="img" aria-label="QR code placeholder" style="width: 220px; height: 220px; border-radius: 12px; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 10px; box-sizing: border-box; background: #fff; border: 1px solid #E4E2DC">
+          <sc-for list="{{qr}}" as="q" hint-placeholder-count="49"><div style="{{q}}"></div></sc-for>
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px; background: #E8EEFD; color: #1E3A8A; border-radius: 12px; padding: 12px 14px; font-size: 13px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+        <span>This code holds your household's secret key. Shared data is locked with it, so not even our server can read it. Only show it to your partner.</span>
+      </div>
+      <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{toPaired}}">Partner scanned it (simulate)</button>
+    </sc-if>
+
+    <sc-if value="{{v.scan}}" hint-placeholder-val="{{ false }}">
+      <h1 class="big">Scan your partner's code</h1>
+      <div style="height: 360px; border-radius: 20px; background: #2B2B29; display: flex; align-items: center; justify-content: center">
+        <div style="width: 220px; height: 220px; border: 3px solid #fff; border-radius: 20px"></div>
+      </div>
+      <div class="muted" style="font-size: 14px">Camera access is only used to read this code.</div>
+      <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{toPaired}}">Code found (simulate)</button>
+    </sc-if>
+
+    <sc-if value="{{v.paired}}" hint-placeholder-val="{{ false }}">
+      <h1 class="big">You're paired</h1>
+      <div class="muted" style="font-size: 15px">Next, three quick things. You can do them later too.</div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; gap: 12px"><span style="font-weight: 700">1</span><span><b>Add your accounts and cards.</b> Mark the one your loan EMIs come out of.</span></div>
+        <div style="display: flex; gap: 12px"><span style="font-weight: 700">2</span><span><b>Bring in your funds.</b> Import your sheet as CSV, or create funds by hand.</span></div>
+        <div style="display: flex; gap: 12px"><span style="font-weight: 700">3</span><span><b>Pick a Money Date day.</b> We'll remind you both.</span></div>
+      </div>
+      <a class="btn" href="Settings.dc.html" style="background: #1A1A18; color: #fff">Add accounts</a>
+      <a class="btn" href="Main.dc.html" style="background: #fff; color: #1A1A18; border: 1px solid #D6D3CB">Skip for now</a>
+    </sc-if>
+
+    <sc-if value="{{v.back}}" hint-placeholder-val="{{ false }}">
+      <button class="link" onClick="{{restart}}">← Start over</button>
+    </sc-if>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var PATTERN = '1110111101010111101111000100010101011110001111011';
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'signin' }; }
+  renderVals() {
+    var self = this, view = this.state.view;
+    var go = function (v) { return function () { self.setState({ view: v }); }; };
+    return {
+      v: { signin: view === 'signin', choose: view === 'choose', create: view === 'create', scan: view === 'scan', paired: view === 'paired', back: view !== 'signin' },
+      toChoose: go('choose'), toCreate: go('create'), toScan: go('scan'), toPaired: go('paired'), restart: go('signin'),
+      qr: PATTERN.split('').map(function (c) { return 'border-radius:3px;background:' + (c === '1' ? '#1A1A18' : '#fff'); })
+    };
+  }
+}
+</script>
+</body>
+</html>

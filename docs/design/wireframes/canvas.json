@@ -1,0 +1,27 @@
+{
+  "v": 3,
+  "createdOnFiles": {"v": 1, "at": "2026-11-30T15:11:49Z"},
+  "title": "Money Date wireframes",
+  "launch": {"view": "canvas"},
+  "pages": [],
+  "boards": {
+    "ReviewCards.dc.html": {"x": 0, "y": 0, "w": 390, "h": 844, "title": "1A · Review inbox: one card at a time", "is_interactive": true},
+    "ReviewList.dc.html": {"x": 470, "y": 0, "w": 390, "h": 844, "title": "1B · Review inbox: list with bulk accept", "is_interactive": true},
+    "Spending.dc.html": {"x": 940, "y": 0, "w": 390, "h": 844, "title": "2 · Mine / Ours toggle", "is_interactive": true},
+    "Savings.dc.html": {"x": 1410, "y": 0, "w": 390, "h": 844, "title": "3 · Monthly savings split", "is_interactive": true},
+    "Main.dc.html": {"x": 0, "y": 1300, "w": 390, "h": 844, "title": "Home · this month's Money Date", "is_interactive": true},
+    "Import.dc.html": {"x": 470, "y": 1300, "w": 390, "h": 844, "title": "Import statements", "is_interactive": true},
+    "Funds.dc.html": {"x": 940, "y": 1300, "w": 390, "h": 844, "title": "Funds + upcoming costs", "is_interactive": true},
+    "Agenda.dc.html": {"x": 1410, "y": 1300, "w": 390, "h": 844, "title": "Guided Money Date agenda", "is_interactive": true},
+    "Setup.dc.html": {"x": 0, "y": 2600, "w": 390, "h": 844, "title": "Sign in + pair with partner", "is_interactive": true},
+    "Settings.dc.html": {"x": 470, "y": 2600, "w": 390, "h": 844, "title": "Settings: accounts, loans, split, backup", "is_interactive": true}
+  },
+  "order": ["Main.dc.html", "ReviewCards.dc.html", "ReviewList.dc.html", "Spending.dc.html", "Savings.dc.html", "Import.dc.html", "Funds.dc.html", "Agenda.dc.html", "Setup.dc.html", "Settings.dc.html"],
+  "notes": {
+    "row1": {"x": 0, "y": -300, "text": "The three uncertain screens", "kind": "title1", "maxW": 1800},
+    "row2": {"x": 0, "y": 1000, "text": "Core monthly screens", "kind": "title1", "maxW": 1800},
+    "row3": {"x": 0, "y": 2300, "text": "Setup and settings", "kind": "title1", "maxW": 860},
+    "how": {"x": 1880, "y": 0, "w": 360, "size": "m", "fill": "orange","text": "How to use: press Play on Home to click through the whole month. Every screen has working buttons. 1A and 1B are two options for the same job: pick one."}
+  },
+  "designSystems": []
+}

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import statements</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:4px 16px}
+.muted{color:#5E5D58}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;font-family:inherit;box-sizing:border-box;border:0}
+.small{min-height:40px;padding:0 14px;border-radius:10px;border:1px solid #1A1A18;background:#1A1A18;color:#fff;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.acc{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid #EEEDE8}
+.tag{font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;background:#EEEDE8;color:#3F3E3A}
+.sel{width:100%;min-height:36px;border-radius:8px;border:1px solid #D6D3CB;background:#fff;font:inherit;font-size:12px;color:#1A1A18}
+.cell{font-size:12px;padding:6px 4px;border-bottom:1px solid #EEEDE8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 16px 20px 12px; display: flex; align-items: center; gap: 8px">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1A1A18; margin-left: -12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 22px; font-weight: 700">{{heading}}</h1>
+  </div>
+
+  <sc-if value="{{isList}}" hint-placeholder-val="{{ true }}">
+    <div class="body">
+      <div class="muted" style="font-size: 14px">Download last month's statement from each bank app (CSV, Excel or PDF), then add it here.</div>
+      <div style="font-size: 15px; font-weight: 700; padding-top: 4px">Your accounts</div>
+      <div class="card">
+        <div class="acc">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600">HDFC Savings ••4521</span><span class="muted" style="font-size: 12px">1–30 Nov · 96 rows</span></span>
+          <span style="color: #166534; font-weight: 600; font-size: 14px">✓ Done</span>
+        </div>
+        <div class="acc">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600">HDFC Regalia card ••8890</span><span class="muted" style="font-size: 12px">Statement 18 Oct–17 Nov · 38 rows</span></span>
+          <span style="color: #166534; font-weight: 600; font-size: 14px">✓ Done</span>
+        </div>
+        <div class="acc">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600; display: flex; gap: 6px; align-items: center">SBI ••0071 <span class="tag">EMI account</span></span><span class="muted" style="font-size: 12px">All debits count as loan EMIs · 1 row</span></span>
+          <span style="color: #166534; font-weight: 600; font-size: 14px">✓ Done</span>
+        </div>
+        <div class="acc" style="border: 0">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 3px"><span style="font-weight: 600">ICICI Amazon Pay card ••3307</span><span class="muted" style="font-size: 12px">{{iciciStatus}}</span></span>
+          <sc-if value="{{iciciPending}}" hint-placeholder-val="{{ true }}"><button class="small" onClick="{{pickFile}}">Add file</button></sc-if>
+          <sc-if value="{{iciciDone}}" hint-placeholder-val="{{ false }}"><span style="color: #166534; font-weight: 600; font-size: 14px">✓ Done</span></sc-if>
+        </div>
+      </div>
+      <button style="min-height: 44px; border: 1px dashed #B8B4AA; border-radius: 12px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: #1A1A18; cursor: pointer">+ Add account or card</button>
+      <div style="font-size: 15px; font-weight: 700; padding-top: 8px">Partner</div>
+      <div class="card" style="padding: 14px 16px; display: flex; flex-direction: column; gap: 4px">
+        <span style="font-weight: 600">Not started</span>
+        <span class="muted" style="font-size: 13px">Partner imports on their own phone. You only see whether they're done.</span>
+      </div>
+      <sc-if value="{{iciciDone}}" hint-placeholder-val="{{ false }}">
+        <a class="btn" href="ReviewCards.dc.html" style="background: #1A1A18; color: #fff">Next: review 6 spends</a>
+      </sc-if>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isPick}}" hint-placeholder-val="{{ false }}">
+    <div class="body">
+      <div class="muted" style="font-size: 14px">Pick the statement you downloaded for ICICI Amazon Pay card ••3307.</div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap">
+        <span class="tag" style="font-size: 12px; padding: 4px 8px">CSV</span>
+        <span class="tag" style="font-size: 12px; padding: 4px 8px">Excel .xls</span>
+        <span class="tag" style="font-size: 12px; padding: 4px 8px">Excel .xlsx</span>
+        <span class="tag" style="font-size: 12px; padding: 4px 8px">PDF</span>
+      </div>
+      <div style="font-size: 15px; font-weight: 700; padding-top: 4px">Recent downloads <span class="muted" style="font-weight: 400; font-size: 12px">(sample files)</span></div>
+      <div class="card">
+        <sc-for list="{{files}}" as="f" hint-placeholder-count="3">
+          <button onClick="{{f.pick}}" style="display: flex; align-items: center; gap: 12px; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid #EEEDE8; background: none; font: inherit; color: #1A1A18; text-align: left; cursor: pointer">
+            <span style="width: 44px; height: 44px; border-radius: 10px; background: #F7F6F2; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex: none">{{f.ext}}</span>
+            <span style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0"><span style="font-weight: 600; font-size: 14px">{{f.name}}</span><span class="muted" style="font-size: 12px">{{f.sub}}</span></span>
+          </button>
+        </sc-for>
+      </div>
+      <div class="muted" style="font-size: 12px">In the real app this opens your phone's file picker (Files on iPhone, Downloads on Android).</div>
+      <div style="font-size: 13px; line-height: 1.45"><b>Tip:</b> CSV or Excel downloads from your bank app are the most reliable and usually have no password.</div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isPw}}" hint-placeholder-val="{{ false }}">
+    <div class="body">
+      <div style="display: flex; gap: 12px; align-items: center; background: #fff; border: 1px solid #E4E2DC; border-radius: 12px; padding: 12px 14px">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1A1A18" stroke-width="2" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600; font-size: 14px">{{fileName}}</span><span class="muted" style="font-size: 12px">This file is password-protected</span></span>
+      </div>
+      <label for="pw" style="font-size: 15px; font-weight: 700; padding-top: 4px">Statement password</label>
+      <input id="pw" type="password" value="{{pw}}" onChange="{{onPw}}" style="{{pwStyle}}">
+      <sc-if value="{{pwWrong}}" hint-placeholder-val="{{ false }}">
+        <div style="font-size: 13px; color: #9A3412; font-weight: 600">That password didn't open the file. Check the hint below and try again.</div>
+      </sc-if>
+      <div style="background: #F7F6F2; border-radius: 12px; padding: 12px 14px; font-size: 13px; line-height: 1.45">
+        <b>Hint for ICICI credit cards:</b> usually part of your name plus your date of birth. The email your statement came with says the exact format.
+      </div>
+      <button style="display: flex; gap: 12px; align-items: flex-start; background: none; border: 0; padding: 6px 0; font: inherit; color: #1A1A18; text-align: left; cursor: pointer; min-height: 44px" onClick="{{toggleRemember}}" aria-pressed="{{remember}}">
+        <span style="{{boxStyle}}">{{boxMark}}</span>
+        <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-size: 15px">Remember for ICICI cards</span><span class="muted" style="font-size: 12px">Kept in this phone's secure keychain. Clear it any time in Settings.</span></span>
+      </button>
+      <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{unlock}}">Unlock and read</button>
+      <div class="muted" style="font-size: 12px; text-align: center">The file is opened on this phone only. We never upload it or keep an unlocked copy.</div>
+      <div style="font-size: 13px; padding-top: 8px; line-height: 1.45"><b>Tip:</b> most bank apps also let you download an Excel or CSV statement with no password. It's faster to import too.</div>
+      <div class="muted" style="font-size: 11px; text-align: center">Prototype: the password is 1234</div>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{isMap}}" hint-placeholder-val="{{ false }}">
+    <div class="body">
+      <div style="background: #E8EEFD; color: #1E3A8A; border-radius: 12px; padding: 12px 14px; font-size: 14px">First file from this card. Tell us which column is which. We'll remember it for next time.</div>
+      <div class="muted" style="font-size: 13px">{{fileName}} · 41 rows found</div>
+      <div style="background: #fff; border: 1px solid #E4E2DC; border-radius: 12px; padding: 10px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 6px">
+        <sc-for list="{{cols}}" as="c" hint-placeholder-count="4">
+          <label style="display: flex; flex-direction: column; gap: 4px; padding-bottom: 6px">
+            <span class="muted" style="font-size: 11px; font-weight: 700">{{c.header}}</span>
+            <select class="sel" value="{{c.value}}" onChange="{{c.change}}">
+              <option value="date">Date</option><option value="desc">Description</option><option value="amount">Amount</option><option value="drcr">Dr / Cr</option><option value="skip">Skip</option>
+            </select>
+          </label>
+        </sc-for>
+        <span class="cell">03/11/26</span><span class="cell">AMAZON PAY IN…</span><span class="cell">3,199.00</span><span class="cell">Dr</span>
+        <span class="cell">08/11/26</span><span class="cell">SWIGGY BANGA…</span><span class="cell">486.00</span><span class="cell">Dr</span>
+        <span class="cell">14/11/26</span><span class="cell">PAYMENT RECEI…</span><span class="cell">12,400.00</span><span class="cell">Cr</span>
+      </div>
+      <div style="font-size: 13px; {{checkStyle}}">{{check}}</div>
+      <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{doImport}}">Import 41 rows</button>
+      <div class="muted" style="font-size: 12px; text-align: center">Rows already imported are skipped automatically.</div>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var HEADERS = ['Txn Date', 'Details', 'Amount (INR)', 'Type'];
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: 'list', done: false, map: ['date', 'desc', 'amount', 'drcr'], pw: '', pwWrong: false, remember: false }; }
+  renderVals() {
+    var s = this.state, self = this;
+    var has = function (k) { return s.map.indexOf(k) >= 0; };
+    var ok = has('date') && has('amount') && has('drcr');
+    var inputBase = 'min-height:52px;border-radius:12px;padding:0 14px;font:inherit;font-size:18px;background:#fff;color:#1A1A18;outline:none;border:2px solid ';
+    return {
+      heading: { map: 'Match the columns', pw: 'Unlock statement', pick: 'Choose a file' }[s.view] || 'Import November',
+      isList: s.view === 'list', isMap: s.view === 'map', isPw: s.view === 'pw', isPick: s.view === 'pick',
+      iciciPending: !s.done, iciciDone: s.done,
+      iciciStatus: s.done ? '41 rows · 3 already imported, skipped' : 'Not imported yet',
+      pickFile: function () { self.setState({ view: 'pick', pw: '', pwWrong: false }); },
+      fileName: s.file || '',
+      files: [
+        { ext: 'CSV', name: 'icici_card_nov.csv', sub: 'No password · goes straight to column matching', locked: false },
+        { ext: 'XLSX', name: 'ICICI_Card_Nov.xlsx', sub: 'Password-protected Excel file', locked: true },
+        { ext: 'PDF', name: 'ICICI_Card_Statement_Nov.pdf', sub: 'Password-protected PDF from your email', locked: true }
+      ].map(function (f) { return Object.assign({}, f, { pick: function () { self.setState({ file: f.name, view: f.locked ? 'pw' : 'map' }); } }); }),
+      pw: s.pw, pwWrong: s.pwWrong,
+      pwStyle: inputBase + (s.pwWrong ? '#9A3412' : '#1A1A18'),
+      onPw: function (e) { self.setState({ pw: e.target.value, pwWrong: false }); },
+      remember: s.remember,
+      boxStyle: 'width:22px;height:22px;flex:none;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;margin-top:1px;' + (s.remember ? 'background:#1A1A18;color:#fff;border:2px solid #1A1A18' : 'background:#fff;color:#fff;border:2px solid #8A877F'),
+      boxMark: s.remember ? '✓' : '',
+      toggleRemember: function () { self.setState({ remember: !s.remember }); },
+      unlock: function () { if (s.pw === '1234') self.setState({ view: 'map' }); else self.setState({ pwWrong: true }); },
+      cols: HEADERS.map(function (h, i) {
+        return { header: h, value: s.map[i], change: function (e) { var m = s.map.slice(); m[i] = e.target.value; self.setState({ map: m }); } };
+      }),
+      check: ok ? '✓ Looks right: 2 spends and 1 card payment in the preview.' : 'We need a Date, an Amount and a Dr / Cr column (or separate Debit and Credit columns).',
+      checkStyle: ok ? 'color:#166534;font-weight:600' : 'color:#9A3412;font-weight:600',
+      doImport: function () { if (ok) self.setState({ view: 'list', done: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Money Date agenda</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:16px}
+.muted{color:#5E5D58}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;font-family:inherit;box-sizing:border-box;border:0;flex:1}
+.ln{display:flex;justify-content:space-between;align-items:center;font-size:15px;padding:8px 0;border-bottom:1px solid #EEEDE8}
+.big{font-size:22px;font-weight:700;line-height:1.3}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 16px 20px 12px; display: flex; flex-direction: column; gap: 12px">
+    <div style="display: flex; align-items: center; gap: 8px">
+      <a href="Main.dc.html" aria-label="Close" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1A1A18; margin-left: -12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></a>
+      <span style="flex: 1; font-size: 15px; font-weight: 600">Money Date · November</span>
+      <span class="muted" style="font-size: 14px">{{stepLabel}}</span>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px">
+      <sc-for list="{{segs}}" as="g" hint-placeholder-count="4"><div style="{{g.style}}"></div></sc-for>
+    </div>
+  </div>
+  <div class="body">
+    <sc-if value="{{s1}}" hint-placeholder-val="{{ true }}">
+      <div class="muted" style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em">1 · Wins this month</div>
+      <div class="big">You saved ₹22,450 together, ₹1,900 more than October.</div>
+      <div class="card" style="padding: 4px 16px">
+        <div class="ln"><span>Funds topped up</span><span style="font-weight: 700">11 of 11</span></div>
+        <div class="ln"><span>Household spending vs Oct</span><span style="font-weight: 700; color: #166534">−₹3,100</span></div>
+        <div class="ln" style="border: 0"><span>Paid from funds, not stress</span><span style="font-weight: 700">₹7,482</span></div>
+      </div>
+      <div class="muted" style="font-size: 14px">Take a moment. Say one thing that went well.</div>
+    </sc-if>
+    <sc-if value="{{s2}}" hint-placeholder-val="{{ false }}">
+      <div class="muted" style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em">2 · Where the funds stand</div>
+      <div class="big">₹2,24,801 saved across 11 funds.</div>
+      <div class="card" style="padding: 4px 16px">
+        <div class="ln"><span>Vacation</span><span style="font-weight: 700">₹84,200</span></div>
+        <div class="ln"><span>Parents</span><span style="font-weight: 700">₹41,000</span></div>
+        <div class="ln"><span>Home-town travel</span><span style="font-weight: 700">₹27,300</span></div>
+        <div class="ln"><span>Doctor</span><span style="font-weight: 700">₹22,150</span></div>
+        <div class="ln" style="border: 0"><span>Vehicle maintenance</span><span style="font-weight: 700; color: #92400E">₹10,080 · low</span></div>
+      </div>
+      <a href="Funds.dc.html" style="font-size: 14px">See all funds</a>
+    </sc-if>
+    <sc-if value="{{s3}}" hint-placeholder-val="{{ false }}">
+      <div class="muted" style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em">3 · Coming up in 60 days</div>
+      <div class="big">2 costs are covered. 1 later cost needs a plan.</div>
+      <div class="card" style="padding: 4px 16px">
+        <div class="ln"><span>Home-town trip · Jan</span><span style="font-weight: 700; color: #166534">₹18,000 ✓</span></div>
+        <div class="ln"><span>Parents' check-up · Jan</span><span style="font-weight: 700; color: #166534">₹12,000 ✓</span></div>
+        <div class="ln" style="border: 0"><span>Car insurance · Mar</span><span style="font-weight: 700; color: #92400E">₹6,000 short</span></div>
+      </div>
+      <a href="Funds.dc.html" style="font-size: 14px">Fix the shortfall (raise weight or add a top-up)</a>
+    </sc-if>
+    <sc-if value="{{s4}}" hint-placeholder-val="{{ false }}">
+      <div class="muted" style="font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em">4 · One decision together</div>
+      <div class="big">What's one thing you'll do differently in December?</div>
+      <label for="note" class="muted" style="font-size: 13px">Saved to your shared history</label>
+      <textarea id="note" rows="4" value="{{note}}" onChange="{{onNote}}" placeholder="e.g. Book the January train tickets this week" style="border: 1px solid #D6D3CB; border-radius: 12px; padding: 12px; font: inherit; font-size: 16px; resize: none; background: #fff; color: #1A1A18"></textarea>
+      <div class="muted" style="font-size: 13px">Last month: “Stop ordering in on weeknights” · you kept it 3 of 4 weeks</div>
+    </sc-if>
+    <sc-if value="{{s5}}" hint-placeholder-val="{{ false }}">
+      <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+        <div class="big">November's Money Date is done.</div>
+        <div class="muted" style="font-size: 14px">Next one: Sunday, 4 January. We'll remind you both.</div>
+        <a class="btn" href="Main.dc.html" style="background: #1A1A18; color: #fff">Back home</a>
+      </div>
+    </sc-if>
+  </div>
+  <sc-if value="{{showNav}}" hint-placeholder-val="{{ true }}">
+    <div style="display: flex; gap: 10px; padding: 12px 20px 28px; background: #F5F4F0">
+      <button class="btn" style="background: #fff; color: #1A1A18; border: 1px solid #D6D3CB" onClick="{{back}}">Back</button>
+      <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{next}}">{{nextLabel}}</button>
+    </div>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { step: 1, note: '' }; }
+  renderVals() {
+    var s = this.state, self = this;
+    var st = s.step;
+    return {
+      s1: st === 1, s2: st === 2, s3: st === 3, s4: st === 4, s5: st === 5,
+      showNav: st < 5,
+      stepLabel: st < 5 ? 'Step ' + st + ' of 4' : 'Done',
+      segs: [1, 2, 3, 4].map(function (i) { return { style: 'height:6px;border-radius:999px;background:' + (i <= st ? '#1A1A18' : '#E4E2DC') }; }),
+      nextLabel: st === 4 ? 'Save and finish' : 'Next',
+      next: function () { self.setState({ step: Math.min(5, st + 1) }); },
+      back: function () { self.setState({ step: Math.max(1, st - 1) }); },
+      note: s.note,
+      onNote: function (e) { self.setState({ note: e.target.value }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

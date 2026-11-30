@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Spending, Mine and Ours</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:16px}
+.muted{color:#5E5D58}
+.seg{flex:1;min-height:44px;border:0;border-radius:10px;font:inherit;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+.catrow{display:flex;flex-direction:column;gap:6px;padding:8px 0}
+.tabs{display:flex;border-top:1px solid #E4E2DC;background:#fff;padding:6px 8px 22px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#5E5D58;text-decoration:none;padding:6px 0;min-height:44px}
+.on{color:#1A1A18;font-weight:600}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 14px">
+    <div style="display: flex; justify-content: space-between; align-items: baseline">
+      <h1 style="margin: 0; font-size: 24px; font-weight: 700">Spending</h1>
+      <span class="muted" style="font-size: 14px">November</span>
+    </div>
+    <div role="group" aria-label="Whose spending" style="display: flex; gap: 4px; padding: 4px; background: #E9E7E1; border-radius: 12px">
+      <button class="seg" style="{{mineBtn}}" aria-pressed="{{isMine}}" onClick="{{showMine}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Mine
+      </button>
+      <button class="seg" style="{{oursBtn}}" aria-pressed="{{isOurs}}" onClick="{{showOurs}}">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 4"/></svg>Ours
+      </button>
+    </div>
+  </div>
+
+  <div class="body">
+    <sc-if value="{{isMine}}" hint-placeholder-val="{{ false }}">
+      <div style="display: flex; gap: 10px; align-items: center; background: #FBEDE6; color: #7C2D12; border-radius: 12px; padding: 12px 14px; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>
+        <span>Only on this phone. Partner never sees these rows, only your monthly savings total.</span>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 4px">
+        <span class="muted" style="font-size: 13px; font-weight: 600">My spending</span>
+        <span style="font-size: 28px; font-weight: 700">₹14,230</span>
+        <span class="muted" style="font-size: 13px">₹1,120 less than October</span>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; justify-content: space-between"><span style="font-weight: 700">Guilt-free money</span><span class="muted" style="font-size: 13px">₹2,520 available</span></div>
+        <div style="height: 8px; background: #F3E3DA; border-radius: 999px; overflow: hidden"><div style="width: 75%; height: 100%; background: #9A3412"></div></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px"><span>₹1,899 spent</span><span style="font-weight: 600">₹621 left</span></div>
+        <div class="muted" style="font-size: 12px">Partner sees how much goes in each month (₹1,330 in November). What you spend it on stays private.</div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isOurs}}" hint-placeholder-val="{{ true }}">
+      <div style="display: flex; gap: 10px; align-items: center; background: #FEF3C7; color: #713F12; border-radius: 12px; padding: 12px 14px; font-size: 14px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="flex: none"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        <span>Waiting for Partner to import November. Totals will update when they do.</span>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 10px">
+        <span class="muted" style="font-size: 13px; font-weight: 600">Household spending</span>
+        <span style="font-size: 28px; font-weight: 700">₹74,300</span>
+        <div style="display: flex; height: 10px; border-radius: 999px; overflow: hidden"><div style="width: 82%; background: #1D4ED8"></div><div style="width: 18%; background: #93AEF0"></div></div>
+        <div style="display: flex; justify-content: space-between; font-size: 13px"><span><b>You</b> paid ₹60,930</span><span><b>Partner</b> paid ₹13,370</span></div>
+        <div class="muted" style="font-size: 12px">Partner also put ₹19,610 into savings this month. <a href="Savings.dc.html">See contributions</a></div>
+      </div>
+      <div class="card" style="padding: 8px 16px">
+        <sc-for list="{{cats}}" as="c" hint-placeholder-count="7">
+          <div class="catrow">
+            <div style="display: flex; justify-content: space-between; font-size: 14px"><span>{{c.name}}</span><span style="font-weight: 600">{{c.amtLabel}}</span></div>
+            <div style="height: 6px; background: #EEF1F8; border-radius: 999px; overflow: hidden"><div style="{{c.bar}}"></div></div>
+          </div>
+        </sc-for>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-weight: 700">Committed every month</span>
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><span>HDFC home loan EMI · 87 months left</span><span style="font-weight: 600">₹42,000</span></div>
+        <span class="muted" style="font-size: 12px">Not in spending above. Taken off before savings.</span>
+      </div>
+      <div class="card" style="display: flex; flex-direction: column; gap: 8px">
+        <span style="font-weight: 700">Paid from funds</span>
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Vehicle maintenance · Bosch Car Service</span><span style="font-weight: 600">−₹6,840</span></div>
+        <div style="display: flex; justify-content: space-between; font-size: 14px"><span>Doctor · Apollo Pharmacy</span><span style="font-weight: 600">−₹642</span></div>
+      </div>
+      <div class="muted" style="font-size: 13px">No split ratio set, so nobody owes anybody. You can set one (e.g. 60/40) in Settings.</div>
+    </sc-if>
+  </div>
+  <nav class="tabs" aria-label="Main">
+    <a class="tab" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Home</a>
+    <a class="tab" href="ReviewCards.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H4zM8 20h8"/></svg>Review</a>
+    <a class="tab on" href="Spending.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg>Spending</a>
+    <a class="tab" href="Funds.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg>Funds</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"defaultView":{"editor":"enum","options":["ours","mine"],"default":"ours"},"$preview":{"width":390,"height":844}}'>
+var OURS = [['Groceries', 18400], ['Home', 11200], ['Vehicle', 9340], ['Eating out', 7800], ['Utilities', 6900], ['Health', 3260], ['Other', 17400]];
+function rs(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { view: null }; }
+  renderVals() {
+    var self = this;
+    var view = this.state.view || this.props.defaultView || 'ours';
+    var max = 18400;
+    var on = 'background:#fff;color:#1A1A18;box-shadow:0 1px 3px rgba(0,0,0,0.12)';
+    var off = 'background:transparent;color:#5E5D58';
+    return {
+      isMine: view === 'mine', isOurs: view === 'ours',
+      mineBtn: view === 'mine' ? on + ';color:#9A3412' : off,
+      oursBtn: view === 'ours' ? on + ';color:#1D4ED8' : off,
+      showMine: function () { self.setState({ view: 'mine' }); },
+      showOurs: function () { self.setState({ view: 'ours' }); },
+      cats: OURS.map(function (c) { return { name: c[0], amtLabel: rs(c[1]), bar: 'height:100%;background:#1D4ED8;width:' + Math.round(c[1] / max * 100) + '%' }; })
+    };
+  }
+}
+</script>
+</body>
+</html>

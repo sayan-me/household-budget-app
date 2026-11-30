@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Funds and upcoming costs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:4px 16px}
+.muted{color:#5E5D58}
+.act{flex:1;min-height:44px;border-radius:10px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;border:1px solid #92400E;background:#fff;color:#713F12}
+.link{background:none;border:0;padding:8px 0;min-height:44px;font:inherit;font-size:14px;color:#1D4ED8;cursor:pointer;text-align:left}
+.row{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #EEEDE8;font-size:14px}
+.dots{letter-spacing:2px;font-size:10px;width:30px}
+.tabs{display:flex;border-top:1px solid #E4E2DC;background:#fff;padding:6px 8px 22px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#5E5D58;text-decoration:none;padding:6px 0;min-height:44px}
+.on{color:#1A1A18;font-weight:600}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 20px 20px 12px; display: flex; justify-content: space-between; align-items: baseline">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 700">Funds</h1>
+    <span style="font-size: 14px; font-weight: 600">₹2,24,801 saved</span>
+  </div>
+  <div class="body">
+    <sc-if value="{{open}}" hint-placeholder-val="{{ true }}">
+      <div style="background: #FEF3C7; border: 1px solid #F3D27A; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="font-weight: 700; color: #713F12">Vehicle maintenance will be ₹6,000 short</div>
+        <div style="font-size: 14px; color: #713F12">Car insurance (₹24,000) is due in March. At the current pace the fund reaches ₹18,000 by then.</div>
+        <div style="display: flex; gap: 8px">
+          <button class="act" onClick="{{raise}}">Raise weight to 3</button>
+          <button class="act" onClick="{{topup}}">Add ₹6,000 once</button>
+        </div>
+        <div style="font-size: 12px; color: #713F12">We never move money between funds on our own.</div>
+      </div>
+    </sc-if>
+    <sc-if value="{{fixed}}" hint-placeholder-val="{{ false }}">
+      <div style="background: #EEF6EF; border: 1px solid #C9E3CD; border-radius: 16px; padding: 12px 16px; display: flex; flex-direction: column; gap: 2px">
+        <div style="font-weight: 700; color: #14532D">{{fixedTitle}}</div>
+        <div style="font-size: 13px; color: #14532D">{{fixedBody}}</div>
+        <button class="link" style="color: #14532D" onClick="{{undo}}">Undo</button>
+      </div>
+    </sc-if>
+
+    <div style="font-size: 15px; font-weight: 700; padding-top: 4px">Coming up</div>
+    <div class="card">
+      <div class="row"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Home-town trip</span><span class="muted" style="font-size: 12px">Jan · Home-town travel</span></span><span style="font-weight: 600">₹18,000</span><span style="color: #166534; font-size: 12px; font-weight: 700; width: 58px; text-align: right">Covered</span></div>
+      <div class="row"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Parents' check-up</span><span class="muted" style="font-size: 12px">Jan · yearly · Doctor</span></span><span style="font-weight: 600">₹12,000</span><span style="color: #166534; font-size: 12px; font-weight: 700; width: 58px; text-align: right">Covered</span></div>
+      <div class="row"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Cousin's wedding</span><span class="muted" style="font-size: 12px">Feb · once · Apparel</span></span><span style="font-weight: 600">₹8,000</span><span style="color: #166534; font-size: 12px; font-weight: 700; width: 58px; text-align: right">Covered</span></div>
+      <div class="row" style="border: 0"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">Car insurance</span><span class="muted" style="font-size: 12px">Mar · yearly · Vehicle maintenance</span></span><span style="font-weight: 600">₹24,000</span><span style="font-size: 12px; font-weight: 700; width: 58px; text-align: right; {{insStyle}}">{{insLabel}}</span></div>
+    </div>
+    <button style="min-height: 44px; border: 1px dashed #B8B4AA; border-radius: 12px; background: transparent; font: inherit; font-size: 14px; font-weight: 600; color: #1A1A18; cursor: pointer">+ Add a cost (Diwali, school fees, insurance…)</button>
+
+    <div style="font-size: 15px; font-weight: 700; padding-top: 8px">All funds</div>
+    <div class="card">
+      <sc-for list="{{funds}}" as="f" hint-placeholder-count="11">
+        <div class="row">
+          <span class="dots" aria-label="{{f.wLabel}}">{{f.dots}}</span>
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 600">{{f.name}}</span><span class="muted" style="font-size: 11px">{{f.note}}</span></span>
+          <span style="font-weight: 700">{{f.bal}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <a href="Settings.dc.html" style="font-size: 14px; min-height: 44px; display: flex; align-items: center">Loans: HDFC home loan ₹42,000/month · 87 months left</a>
+  </div>
+  <nav class="tabs" aria-label="Main">
+    <a class="tab" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Home</a>
+    <a class="tab" href="ReviewCards.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H4zM8 20h8"/></svg>Review</a>
+    <a class="tab" href="Spending.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg>Spending</a>
+    <a class="tab on" href="Funds.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg>Funds</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var FUNDS = [
+  ['Vacation', 3, 84200, ''],
+  ['Vehicle maintenance', 2, 10080, '−₹6,840 car service this month'],
+  ['Doctor', 2, 22150, 'Target ₹2,500/month'],
+  ['Parents', 2, 41000, ''],
+  ['Home-town travel', 2, 27300, ''],
+  ['Electronics', 1, 15900, ''],
+  ['Furniture', 1, 9800, ''],
+  ['Apparel', 1, 7450, ''],
+  ['Guilt-free money · You', 1, 621, 'Only you see what it was spent on'],
+  ['Guilt-free money · Partner', 1, null, '₹1,330 added this month · balance is private'],
+  ['Misc', 1, 6300, '']
+];
+function rs(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { fix: null }; }
+  renderVals() {
+    var s = this.state, self = this;
+    return {
+      open: !s.fix, fixed: !!s.fix,
+      raise: function () { self.setState({ fix: 'weight' }); },
+      topup: function () { self.setState({ fix: 'topup' }); },
+      undo: function () { self.setState({ fix: null }); },
+      fixedTitle: s.fix === 'weight' ? 'Vehicle maintenance weight is now 3' : '₹6,000 extra top-up added',
+      fixedBody: s.fix === 'weight' ? 'Covered by March. Other funds get about ₹70 less each month.' : 'Counted in next month’s split. Car insurance is covered.',
+      insLabel: s.fix ? 'Covered' : 'Short',
+      insStyle: s.fix ? 'color:#166534' : 'color:#92400E',
+      funds: FUNDS.map(function (f) {
+        var w = f[0] === 'Vehicle maintenance' && s.fix === 'weight' ? 3 : f[1];
+        var bal = f[2] == null ? 'Private' : rs(f[2] + (f[0] === 'Vehicle maintenance' && s.fix === 'topup' ? 6000 : 0));
+        return { name: f[0], dots: '●●●'.slice(0, w), wLabel: 'Weight ' + w, bal: bal, note: f[3] };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>

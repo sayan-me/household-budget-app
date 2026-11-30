@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 28px;display:flex;flex-direction:column;gap:10px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:4px 16px}
+.muted{color:#5E5D58}
+.h{font-size:13px;font-weight:700;color:#5E5D58;text-transform:uppercase;letter-spacing:0.04em;padding-top:12px}
+.row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #EEEDE8;font-size:15px;min-height:24px}
+.sw{width:52px;height:32px;border-radius:999px;border:0;cursor:pointer;position:relative;flex:none;padding:0}
+.knob{position:absolute;top:3px;width:26px;height:26px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,0.3)}
+.chip{border:1px solid #D6D3CB;background:#fff;color:#1A1A18;border-radius:999px;padding:0 14px;min-height:36px;font-size:14px;font-family:inherit;cursor:pointer}
+.add{background:none;border:0;font:inherit;font-size:14px;font-weight:600;color:#1D4ED8;cursor:pointer;padding:12px 0;min-height:44px;text-align:left}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 16px 20px 4px; display: flex; align-items: center; gap: 8px">
+    <a href="Main.dc.html" aria-label="Back" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #1A1A18; margin-left: -12px"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg></a>
+    <h1 style="margin: 0; font-size: 22px; font-weight: 700">Settings</h1>
+  </div>
+  <div class="body">
+    <div class="h">Household</div>
+    <div class="card">
+      <div class="row"><span style="flex: 1">Paired with Partner</span><span style="color: #166534; font-weight: 600; font-size: 14px">✓ Synced 2 min ago</span></div>
+      <div class="row" style="border: 0"><span style="flex: 1">Show household code again</span><span class="muted" style="font-size: 13px">for a new phone</span></div>
+    </div>
+
+    <div class="h">My accounts and cards</div>
+    <div class="card">
+      <sc-for list="{{accts}}" as="a" hint-placeholder-count="4">
+        <div class="row">
+          <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>{{a.name}}</span><span class="muted" style="font-size: 12px">{{a.sub}}</span></span>
+          <span class="muted" style="font-size: 12px">EMI account</span>
+          <button class="sw" style="{{a.swStyle}}" aria-pressed="{{a.on}}" aria-label="{{a.aria}}" onClick="{{a.toggle}}"><span class="knob" style="{{a.knob}}"></span></button>
+        </div>
+      </sc-for>
+      <button class="add">+ Add account or card</button>
+    </div>
+
+    <div class="h">Loans</div>
+    <div class="card">
+      <div class="row"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>HDFC home loan</span><span class="muted" style="font-size: 12px">Ours · ends Feb 2034 · 87 months left</span></span><span style="font-weight: 600">₹42,000</span></div>
+      <button class="add">+ Add loan</button>
+    </div>
+
+    <div class="h">Who pays what</div>
+    <div class="card">
+      <div class="row">
+        <span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>Agreed split</span><span class="muted" style="font-size: 12px">Off: we only show who paid what</span></span>
+        <button class="sw" style="{{ratioSw}}" aria-pressed="{{ratioOn}}" aria-label="Agreed split" onClick="{{toggleRatio}}"><span class="knob" style="{{ratioKnob}}"></span></button>
+      </div>
+      <sc-if value="{{ratioOn}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; gap: 8px; padding: 12px 0 6px">
+          <sc-for list="{{ratios}}" as="r" hint-placeholder-count="3"><button class="chip" style="{{r.style}}" onClick="{{r.pick}}">{{r.label}}</button></sc-for>
+        </div>
+        <div style="font-size: 14px; padding: 6px 0 12px">For November: <b>{{owe}}</b></div>
+      </sc-if>
+    </div>
+
+    <div class="h">Money Date reminder</div>
+    <div class="card">
+      <div class="row" style="border: 0"><span style="flex: 1">First Sunday of the month, 8 PM</span><span class="muted" style="font-size: 13px">Change</span></div>
+    </div>
+
+    <div class="h">My data</div>
+    <div class="card">
+      <div class="row"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>Back up my private data</span><span class="muted" style="font-size: 12px">Saves an encrypted file. Mine rows exist only on this phone.</span></span></div>
+      <div class="row"><span style="flex: 1; display: flex; flex-direction: column; gap: 2px"><span>Saved statement passwords</span><span class="muted" style="font-size: 12px">1 bank · kept in this phone's keychain</span></span><span style="color: #9A3412; font-size: 14px; font-weight: 600">Clear</span></div>
+      <div class="row"><span style="flex: 1">Import funds from my sheet (CSV)</span></div>
+      <div class="row" style="border: 0"><span style="flex: 1">Categories</span><span class="muted" style="font-size: 13px">8</span></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var ACCTS = [
+  { name: 'HDFC Savings ••4521', sub: 'Bank · column map saved', emi: false },
+  { name: 'HDFC Regalia card ••8890', sub: 'Credit card · column map saved', emi: false },
+  { name: 'SBI ••0071', sub: 'Bank · every debit is a loan EMI', emi: true },
+  { name: 'ICICI Amazon Pay card ••3307', sub: 'Credit card · column map saved', emi: false }
+];
+var YOU = 60930, TOTAL = 74300;
+function rs(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+function sw(on) { return { box: 'background:' + (on ? '#1A1A18' : '#D6D3CB'), knob: on ? 'left:23px' : 'left:3px' }; }
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { emi: ACCTS.map(function (a) { return a.emi; }), ratioOn: false, ratio: 60 }; }
+  renderVals() {
+    var s = this.state, self = this;
+    var share = TOTAL * s.ratio / 100;
+    var diff = YOU - share;
+    var rsw = sw(s.ratioOn);
+    return {
+      accts: ACCTS.map(function (a, i) {
+        var on = s.emi[i], k = sw(on);
+        return { name: a.name, sub: a.sub, on: on, swStyle: k.box, knob: k.knob, aria: 'EMI account, ' + a.name,
+          toggle: function () { var e = s.emi.slice(); e[i] = !e[i]; self.setState({ emi: e }); } };
+      }),
+      ratioOn: s.ratioOn, ratioSw: rsw.box, ratioKnob: rsw.knob,
+      toggleRatio: function () { self.setState({ ratioOn: !s.ratioOn }); },
+      ratios: [50, 60, 70].map(function (r) {
+        return { label: 'You ' + r + ' / ' + (100 - r), style: r === s.ratio ? 'background:#1A1A18;color:#fff;border-color:#1A1A18' : '', pick: function () { self.setState({ ratio: r }); } };
+      }),
+      owe: diff >= 0 ? 'Partner owes you ' + rs(diff) : 'You owe Partner ' + rs(-diff)
+    };
+  }
+}
+</script>
+</body>
+</html>

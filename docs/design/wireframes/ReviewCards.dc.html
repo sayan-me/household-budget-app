@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review inbox, one at a time</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:16px}
+.muted{color:#5E5D58}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;font-family:inherit;box-sizing:border-box}
+.chip{border:1px solid #D6D3CB;background:#fff;color:#1A1A18;border-radius:999px;padding:0 14px;min-height:36px;font-size:14px;font-family:inherit;cursor:pointer}
+.link{background:none;border:0;padding:8px 0;min-height:44px;font:inherit;font-size:14px;color:#1D4ED8;cursor:pointer;text-align:left}
+.tabs{display:flex;border-top:1px solid #E4E2DC;background:#fff;padding:6px 8px 22px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#5E5D58;text-decoration:none;padding:6px 0;min-height:44px}
+.on{color:#1A1A18;font-weight:600}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 10px">
+    <div style="display: flex; align-items: center; justify-content: space-between">
+      <h1 style="margin: 0; font-size: 24px; font-weight: 700">Review spends</h1>
+      <span class="muted" style="font-size: 14px; font-weight: 600">{{progressLabel}}</span>
+    </div>
+    <div style="height: 6px; background: #E4E2DC; border-radius: 999px; overflow: hidden"><div style="{{barStyle}}"></div></div>
+  </div>
+  <div class="body">
+    <div class="card" style="padding: 4px 16px; background: #EEF6EF; border-color: #C9E3CD">
+      <button class="link" style="color: #166534; font-weight: 600; width: 100%" onClick="{{toggleAuto}}">✓ 41 sorted for you, no action needed · {{autoCta}}</button>
+      <sc-if value="{{showAuto}}" hint-placeholder-val="{{ false }}">
+        <div style="display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; font-size: 14px; color: #14532D">
+          <div>32 transfers between your own accounts</div>
+          <div>3 credit card bill payments (not spend)</div>
+          <div>3 income credits</div>
+          <div>2 refunds, netted against the original purchase</div>
+          <div>1 home loan EMI, matched to “HDFC home loan”</div>
+        </div>
+      </sc-if>
+    </div>
+
+    <sc-if value="{{notDone}}" hint-placeholder-val="{{ true }}">
+      <div class="card" style="display: flex; flex-direction: column; gap: 14px; box-shadow: 0 6px 20px rgba(0,0,0,0.06)">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px">
+          <div style="display: flex; flex-direction: column; gap: 4px">
+            <div style="font-size: 20px; font-weight: 700">{{cur.merchant}}</div>
+            <div class="muted" style="font-size: 13px">{{cur.date}} · {{cur.acct}}</div>
+          </div>
+          <div style="font-size: 22px; font-weight: 700">{{cur.amtLabel}}</div>
+        </div>
+        <div style="font-size: 13px; padding: 8px 10px; border-radius: 10px; {{cur.hintStyle}}">{{cur.hint}}</div>
+
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div class="muted" style="font-size: 13px; font-weight: 600">Category</div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px">
+            <sc-for list="{{cats}}" as="c" hint-placeholder-count="8">
+              <button class="chip" style="{{c.style}}" onClick="{{c.pick}}">{{c.name}}</button>
+            </sc-for>
+          </div>
+        </div>
+
+        <label style="display: flex; flex-direction: column; gap: 8px">
+          <span class="muted" style="font-size: 13px; font-weight: 600">Paid from a fund?</span>
+          <select value="{{selFund}}" onChange="{{onFund}}" style="min-height: 44px; border-radius: 10px; border: 1px solid #D6D3CB; padding: 0 10px; font: inherit; font-size: 15px; background: #fff; color: #1A1A18">
+            <sc-for list="{{funds}}" as="f" hint-placeholder-count="5">
+              <option value="{{f.value}}">{{f.label}}</option>
+            </sc-for>
+          </select>
+        </label>
+      </div>
+
+      <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+        <button class="btn" style="{{mineStyle}}" onClick="{{pickMine}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg>Mine
+        </button>
+        <button class="btn" style="{{oursStyle}}" onClick="{{pickOurs}}">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="16" cy="9" r="2.5"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M14 15c3 0 7 1 7 4"/></svg>Ours
+        </button>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center">
+        <button class="link" style="color: #5E5D58" onClick="{{undo}}">← Undo</button>
+        <span class="muted" style="font-size: 12px; text-align: center">Mine stays on this phone · Ours is shared</span>
+        <button class="link" style="color: #5E5D58" onClick="{{pickIgnore}}">Ignore</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+      <div class="card" style="display: flex; flex-direction: column; gap: 12px; align-items: flex-start">
+        <div style="font-size: 20px; font-weight: 700">All caught up</div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap">
+          <span style="background: #E8EEFD; color: #1D4ED8; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">{{oursCount}} Ours</span>
+          <span style="background: #FBEDE6; color: #9A3412; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">{{mineCount}} Mine</span>
+          <span style="background: #EEEDE8; color: #5E5D58; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 600">{{ignoreCount}} ignored</span>
+        </div>
+        <div class="muted" style="font-size: 14px">Your choices are remembered per merchant, so next month most of these will be pre-filled.</div>
+        <a class="btn" href="Savings.dc.html" style="background: #1A1A18; color: #fff; width: 100%">Next: split savings</a>
+        <button class="link" onClick="{{restart}}">Start over (prototype only)</button>
+      </div>
+    </sc-if>
+  </div>
+  <nav class="tabs" aria-label="Main">
+    <a class="tab" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Home</a>
+    <a class="tab on" href="ReviewCards.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H4zM8 20h8"/></svg>Review</a>
+    <a class="tab" href="Spending.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg>Spending</a>
+    <a class="tab" href="Funds.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg>Funds</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var ITEMS = [
+  { merchant: 'Swiggy Instamart', amt: 1284, date: '28 Nov', acct: 'HDFC Regalia card', scope: 'ours', cat: 'Groceries', fund: '' },
+  { merchant: 'Bosch Car Service', amt: 6840, date: '24 Nov', acct: 'HDFC Regalia card', scope: 'ours', cat: 'Vehicle', fund: 'Vehicle maintenance' },
+  { merchant: 'Amazon', amt: 3199, date: '22 Nov', acct: 'ICICI Amazon Pay card', scope: null, cat: null, fund: '', note: 'New merchant, nothing remembered yet. Pick once and it sticks.' },
+  { merchant: 'Decathlon', amt: 1899, date: '19 Nov', acct: 'HDFC Savings · UPI', scope: 'mine', cat: 'Shopping', fund: 'Guilt-free money (You)' },
+  { merchant: 'Apollo Pharmacy', amt: 642, date: '15 Nov', acct: 'HDFC Savings · UPI', scope: 'ours', cat: 'Health', fund: 'Doctor' },
+  { merchant: 'UPI to 98xxxx1123', amt: 450, date: '11 Nov', acct: 'HDFC Savings · UPI', scope: null, cat: null, fund: '', note: 'Payment to a person. Could be a vendor or a friend.' }
+];
+var CATS = ['Groceries', 'Eating out', 'Fuel', 'Vehicle', 'Health', 'Shopping', 'Home', 'Other'];
+var FUNDS = ['Vacation', 'Vehicle maintenance', 'Doctor', 'Parents', 'Electronics', 'Furniture', 'Apparel', 'Home-town travel', 'Guilt-free money (You)', 'Misc'];
+function rs(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { idx: 0, cat: null, fund: null, done: [], showAuto: false }; }
+  commit(scope) {
+    var s = this.state;
+    if (s.idx >= ITEMS.length) return;
+    this.setState({ idx: s.idx + 1, cat: null, fund: null, done: s.done.concat([scope]) });
+  }
+  renderVals() {
+    var s = this.state;
+    var self = this;
+    var it = ITEMS[Math.min(s.idx, ITEMS.length - 1)];
+    var selCat = s.cat != null ? s.cat : it.cat;
+    var selFund = s.fund != null ? s.fund : it.fund;
+    var hint, hintStyle;
+    if (it.scope) {
+      hint = 'Remembered from last time: ' + (it.scope === 'ours' ? 'Ours' : 'Mine') + ' · ' + it.cat + (it.fund ? ' · from ' + it.fund : '');
+      hintStyle = it.scope === 'ours' ? 'background:#E8EEFD;color:#1E3A8A' : 'background:#FBEDE6;color:#7C2D12';
+    } else {
+      hint = it.note; hintStyle = 'background:#EEEDE8;color:#3F3E3A';
+    }
+    var base = 'border:1px solid #D6D3CB;background:#fff;color:#1A1A18';
+    var oursSel = 'border:2px solid #1D4ED8;background:#1D4ED8;color:#fff';
+    var mineSel = 'border:2px solid #9A3412;background:#9A3412;color:#fff';
+    var done = s.done;
+    var count = function (k) { return done.filter(function (d) { return d === k; }).length; };
+    var reviewed = Math.min(s.idx, ITEMS.length);
+    return {
+      cur: { merchant: it.merchant, date: it.date, acct: it.acct, amtLabel: rs(it.amt), hint: hint, hintStyle: hintStyle },
+      progressLabel: reviewed + ' of ' + ITEMS.length,
+      barStyle: 'height:100%;background:#1A1A18;width:' + Math.round(reviewed / ITEMS.length * 100) + '%',
+      notDone: s.idx < ITEMS.length,
+      isDone: s.idx >= ITEMS.length,
+      showAuto: s.showAuto,
+      autoCta: s.showAuto ? 'hide' : 'see what',
+      toggleAuto: function () { self.setState({ showAuto: !s.showAuto }); },
+      cats: CATS.map(function (c) {
+        return { name: c, style: c === selCat ? 'background:#1A1A18;color:#fff;border-color:#1A1A18' : '', pick: function () { self.setState({ cat: c }); } };
+      }),
+      selFund: selFund,
+      funds: [{ value: '', label: 'No, regular spend' }].concat(FUNDS.map(function (f) { return { value: f, label: f }; })),
+      onFund: function (e) { self.setState({ fund: e.target.value }); },
+      mineStyle: it.scope === 'mine' ? mineSel : base,
+      oursStyle: it.scope === 'ours' ? oursSel : base,
+      pickMine: function () { self.commit('mine'); },
+      pickOurs: function () { self.commit('ours'); },
+      pickIgnore: function () { self.commit('ignore'); },
+      undo: function () { if (s.idx > 0) self.setState({ idx: s.idx - 1, cat: null, fund: null, done: s.done.slice(0, -1) }); },
+      restart: function () { self.setState({ idx: 0, cat: null, fund: null, done: [] }); },
+      oursCount: count('ours'), mineCount: count('mine'), ignoreCount: count('ignore')
+    };
+  }
+}
+</script>
+</body>
+</html>

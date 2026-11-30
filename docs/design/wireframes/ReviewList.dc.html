@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Review inbox, list with bulk accept</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+.scr{width:390px;height:844px;box-sizing:border-box;background:#F5F4F0;display:flex;flex-direction:column;font-family:Inter,system-ui,sans-serif;color:#1A1A18;overflow:hidden}
+.body{flex:1;overflow-y:auto;padding:0 20px 20px;display:flex;flex-direction:column;gap:12px}
+.card{background:#fff;border:1px solid #E4E2DC;border-radius:16px;padding:4px 16px}
+.muted{color:#5E5D58}
+.btn{display:flex;align-items:center;justify-content:center;gap:6px;min-height:52px;border-radius:12px;font-weight:600;font-size:16px;text-decoration:none;cursor:pointer;font-family:inherit;box-sizing:border-box;border:0}
+.row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid #EEEDE8}
+.pill{border-radius:999px;padding:0 12px;min-height:32px;font-size:13px;font-weight:600;border:0;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center}
+.mini{min-height:36px;min-width:52px;border-radius:10px;border:1px solid #D6D3CB;background:#fff;font:inherit;font-size:13px;font-weight:600;cursor:pointer;color:#1A1A18}
+.tabs{display:flex;border-top:1px solid #E4E2DC;background:#fff;padding:6px 8px 22px}
+.tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:11px;color:#5E5D58;text-decoration:none;padding:6px 0;min-height:44px}
+.on{color:#1A1A18;font-weight:600}
+</style>
+</helmet>
+<div class="scr">
+  <div style="padding: 20px 20px 12px; display: flex; flex-direction: column; gap: 4px">
+    <h1 style="margin: 0; font-size: 24px; font-weight: 700">Review spends</h1>
+    <div class="muted" style="font-size: 14px">{{subtitle}}</div>
+  </div>
+  <div class="body">
+    <div style="display: flex; justify-content: space-between; align-items: flex-end">
+      <div style="font-size: 15px; font-weight: 700">Pre-filled from last time</div>
+      <span class="muted" style="font-size: 13px">tap a tag to flip it</span>
+    </div>
+    <div class="card">
+      <sc-for list="{{known}}" as="k" hint-placeholder-count="4">
+        <div class="row">
+          <div style="flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0">
+            <span style="font-weight: 600; font-size: 15px">{{k.merchant}}</span>
+            <span class="muted" style="font-size: 12px">{{k.date}} · {{k.cat}}{{k.fundLabel}}</span>
+          </div>
+          <span style="font-weight: 600; font-size: 15px">{{k.amtLabel}}</span>
+          <button class="pill" style="{{k.pillStyle}}" onClick="{{k.flip}}" aria-label="{{k.aria}}">{{k.scopeLabel}}</button>
+        </div>
+      </sc-for>
+      <div style="padding: 12px 0">
+        <sc-if value="{{knownOpen}}" hint-placeholder-val="{{ true }}">
+          <button class="btn" style="width: 100%; background: #1A1A18; color: #fff" onClick="{{acceptAll}}">Accept all 4</button>
+        </sc-if>
+        <sc-if value="{{knownDone}}" hint-placeholder-val="{{ false }}">
+          <div style="color: #166534; font-weight: 600; font-size: 14px; min-height: 44px; display: flex; align-items: center">✓ Accepted. Tags can still be flipped.</div>
+        </sc-if>
+      </div>
+    </div>
+
+    <div style="font-size: 15px; font-weight: 700; padding-top: 8px">Needs you</div>
+    <div class="card">
+      <sc-for list="{{unknown}}" as="u" hint-placeholder-count="2">
+        <div style="padding: 12px 0; border-bottom: 1px solid #EEEDE8; display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; gap: 10px; align-items: flex-start">
+            <div style="flex: 1; display: flex; flex-direction: column; gap: 2px">
+              <span style="font-weight: 600; font-size: 15px">{{u.merchant}}</span>
+              <span class="muted" style="font-size: 12px">{{u.date}} · {{u.note}}</span>
+            </div>
+            <span style="font-weight: 600; font-size: 15px">{{u.amtLabel}}</span>
+          </div>
+          <sc-if value="{{u.open}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; gap: 8px; align-items: center">
+              <label style="flex: 1; display: flex">
+                <span style="position: absolute; left: -9999px">Category</span>
+                <select style="flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid #D6D3CB; background: #fff; font: inherit; font-size: 13px; padding: 0 6px; color: #1A1A18">
+                  <option>Category…</option><option>Shopping</option><option>Home</option><option>Eating out</option><option>Other</option>
+                </select>
+              </label>
+              <button class="mini" onClick="{{u.mine}}">Mine</button>
+              <button class="mini" onClick="{{u.ours}}">Ours</button>
+              <button class="mini" style="min-width: 44px; color: #5E5D58" onClick="{{u.ignore}}" aria-label="Ignore">✕</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{u.closed}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; justify-content: space-between; align-items: center">
+              <span class="pill" style="{{u.pillStyle}}">{{u.scopeLabel}}</span>
+              <button class="mini" style="border: 0; color: #1D4ED8" onClick="{{u.reopen}}">Change</button>
+            </div>
+          </sc-if>
+        </div>
+      </sc-for>
+    </div>
+
+    <div class="muted" style="font-size: 13px">41 transfers, card bills, refunds and EMIs were sorted automatically.</div>
+    <sc-if value="{{allDone}}" hint-placeholder-val="{{ false }}">
+      <a class="btn" href="Savings.dc.html" style="background: #1A1A18; color: #fff">Next: split savings</a>
+    </sc-if>
+  </div>
+  <nav class="tabs" aria-label="Main">
+    <a class="tab" href="Main.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z"/></svg>Home</a>
+    <a class="tab on" href="ReviewList.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 4h16v12H4zM8 20h8"/></svg>Review</a>
+    <a class="tab" href="Spending.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg>Spending</a>
+    <a class="tab" href="Funds.dc.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h16v13H4zM8 7V4h8v3"/></svg>Funds</a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+var KNOWN = [
+  { merchant: 'Swiggy Instamart', amt: 1284, date: '28 Nov', cat: 'Groceries', fund: '', scope: 'ours' },
+  { merchant: 'Bosch Car Service', amt: 6840, date: '24 Nov', cat: 'Vehicle', fund: 'Vehicle maintenance', scope: 'ours' },
+  { merchant: 'Decathlon', amt: 1899, date: '19 Nov', cat: 'Shopping', fund: 'Guilt-free money', scope: 'mine' },
+  { merchant: 'Apollo Pharmacy', amt: 642, date: '15 Nov', cat: 'Health', fund: 'Doctor', scope: 'ours' }
+];
+var UNKNOWN = [
+  { merchant: 'Amazon', amt: 3199, date: '22 Nov', note: 'new merchant' },
+  { merchant: 'UPI to 98xxxx1123', amt: 450, date: '11 Nov', note: 'payment to a person' }
+];
+function rs(n) { return '₹' + Math.round(n).toLocaleString('en-IN'); }
+var STY = { ours: 'background:#E8EEFD;color:#1D4ED8', mine: 'background:#FBEDE6;color:#9A3412', ignore: 'background:#EEEDE8;color:#5E5D58' };
+var LBL = { ours: 'Ours', mine: 'Mine', ignore: 'Ignored' };
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { flips: {}, accepted: false, answers: {} };
+  }
+  renderVals() {
+    var s = this.state, self = this;
+    var known = KNOWN.map(function (k, i) {
+      var sc = s.flips[i] || k.scope;
+      return {
+        merchant: k.merchant, date: k.date, cat: k.cat, amtLabel: rs(k.amt),
+        fundLabel: k.fund ? ' · from ' + k.fund : '',
+        scopeLabel: LBL[sc], pillStyle: STY[sc],
+        aria: LBL[sc] + ', tap to switch',
+        flip: function () { var f = Object.assign({}, s.flips); f[i] = sc === 'ours' ? 'mine' : 'ours'; self.setState({ flips: f }); }
+      };
+    });
+    var set = function (i, v) { var a = Object.assign({}, s.answers); a[i] = v; self.setState({ answers: a }); };
+    var unknown = UNKNOWN.map(function (u, i) {
+      var ans = s.answers[i];
+      return {
+        merchant: u.merchant, date: u.date, note: u.note, amtLabel: rs(u.amt),
+        open: !ans, closed: !!ans,
+        scopeLabel: ans ? LBL[ans] : '', pillStyle: ans ? STY[ans] : '',
+        mine: function () { set(i, 'mine'); }, ours: function () { set(i, 'ours'); }, ignore: function () { set(i, 'ignore'); },
+        reopen: function () { set(i, null); }
+      };
+    });
+    var answered = UNKNOWN.filter(function (u, i) { return !!s.answers[i]; }).length;
+    var left = (s.accepted ? 0 : KNOWN.length) + (UNKNOWN.length - answered);
+    return {
+      known: known, unknown: unknown,
+      knownOpen: !s.accepted, knownDone: s.accepted,
+      acceptAll: function () { self.setState({ accepted: true }); },
+      allDone: left === 0,
+      subtitle: left === 0 ? 'All done for November' : left + ' left to confirm'
+    };
+  }
+}
+</script>
+</body>
+</html>
