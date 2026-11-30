@@ -4,7 +4,7 @@ One section per screen, in build order. Each has the same headings:
 
 - **Route / wireframe**: where it lives and which wireframe file shows it.
 - **Job**: the one thing the screen is for.
-- **Data**: what it reads and writes (tables from `stage3-mvp-spec.md` §6).
+- **Data**: what it reads and writes (tables from `docs/product/mvp-spec.md` §6).
 - **Layout**: top to bottom. Components refer to `design-tokens.md`.
 - **States**: every state the screen can be in, including empty and error.
 - **Interactions**: what each control does.
@@ -141,9 +141,9 @@ Pre-fill the selects by guessing from header names (`date|txn date|value date` �
 
 ---
 
-## 4. Review inbox ⭐ uncertain screen
+## 4. Review inbox (decided: hybrid)
 
-**Route:** `(tabs)/review` · **Wireframes:** `ReviewCards.dc.html` (1A) and `ReviewList.dc.html` (1B). **Recommended build: the hybrid in README D1.** Spec below covers both parts.
+**Route:** `(tabs)/review` · **Wireframes:** `ReviewCards.dc.html` (1A) and `ReviewList.dc.html` (1B). **Decided (owner, 30 Nov): the hybrid.** Three sections in this order: Small payments batch, Pre-filled list with Accept all (1B), then one-at-a-time cards for the rest (1A). The wireframe `ReviewList.dc.html` shows the first two sections; `ReviewCards.dc.html` shows the third.
 
 **Job:** decide Mine / Ours / Ignore, a category and optionally a fund for every unreviewed spend, fast.
 
@@ -152,9 +152,10 @@ Pre-fill the selects by guessing from header names (`date|txn date|value date` �
 **Layout**
 1. Header: title "Review spends"; right side progress "{reviewed} of {total}"; 6 px `ProgressBar` under it.
 2. `good` banner (collapsible): "✓ {k} sorted for you, no action needed · see what". Expanded lists counts by kind: "{a} transfers between your own accounts", "{b} credit card bill payments (not spend)", "{c} income credits", "{d} refunds, netted against the original purchase", "{e} loan EMIs, matched to “{loan}”". Each line is tappable to a read-only list where any row can be re-classified (escape hatch for classifier mistakes).
-3. **Pre-filled from last time** (1B): section header + "tap a tag to flip it". List card; each row: merchant (600), sub-line "{date} · {category}{ · from {fund}}", amount, `ScopePill` (tap flips Mine↔Ours). Footer primary **Accept all {n}**; after accept → `good` "✓ Accepted. Tags can still be flipped."
-4. **Needs you** (1A card, one at a time): card with merchant (`amount` size), "{date} · {account}", amount right-aligned; hint box (see copy); **Category** chips (wrap); **Paid from a fund?** select ("No, regular spend" + funds). Under the card: two `ScopeButton`s **Mine** / **Ours** (grid 2 columns, 52 pt), then a row: "← Undo" (left), muted "Mine stays on this phone · Ours is shared" (centre), "Ignore" (right).
-5. Done state: card "All caught up", pills "{x} Ours · {y} Mine · {z} ignored", muted "Your choices are remembered per merchant, so next month most of these will be pre-filled.", primary **Next: split savings** → `/savings` (replace).
+3. **Small payments** (batch, shown first when it has rows). Real statements are ~95% UPI and ~60% of debits are ₹200 or less, most to QR codes with no merchant name (see `fixtures/statements/README.md`). Group every unreviewed debit **≤ the small-payment limit** (default ₹200, editable in Settings) that has *no* merchant memory into one card: "**{n} small payments under ₹200** · ₹{total}" / "Mostly UPI to shops and QR codes". Controls: scope buttons **Mine** / **Ours** (default Ours), one category select (default "Daily spends"), primary **Tag all {n}**, link "Look through them" (expands a plain list where any row can be pulled out with ✕ and goes to Needs you). Tagging the batch does **not** create merchant rules (one-off QR payees would pollute memory). After tagging → `good` "✓ {n} tagged as {Ours} · {Daily spends}" + Undo.
+4. **Pre-filled from last time** (1B): section header + "tap a tag to flip it". List card; each row: merchant (600), sub-line "{date} · {category}{ · from {fund}}", amount, `ScopePill` (tap flips Mine↔Ours). Footer primary **Accept all {n}**; after accept → `good` "✓ Accepted. Tags can still be flipped."
+5. **Needs you** (1A card, one at a time): card with merchant (`amount` size), "{date} · {account}", amount right-aligned; hint box (see copy); **Category** chips (wrap); **Paid from a fund?** select ("No, regular spend" + funds). Under the card: two `ScopeButton`s **Mine** / **Ours** (grid 2 columns, 52 pt), then a row: "← Undo" (left), muted "Mine stays on this phone · Ours is shared" (centre), "Ignore" (right).
+6. Done state: card "All caught up", pills "{x} Ours · {y} Mine · {z} ignored", muted "Your choices are remembered per merchant, so next month most of these will be pre-filled.", primary **Next: split savings** → `/savings` (replace).
 
 **Interactions**
 - Tapping Mine/Ours/Ignore commits the current card with the selected category and fund and advances. Animate the card out (slide left for Mine, right for Ours, down for Ignore, 200 ms). **Swipe gestures** are an optional shortcut later; buttons are the primary input (accessible, discoverable).
@@ -178,7 +179,7 @@ Pre-fill the selects by guessing from header names (`date|txn date|value date` �
 - Category missing when committing → commit with "Other"; never block.
 - Partner edits an Ours row you created → row shows "Edited by Partner" in Spending; no review step.
 
-**Done when:** after one month, re-importing a similar file pre-fills ≥ 80% of rows; Mine rows never appear in the sync queue (unit test on the sync filter); the done state's counts match the database.
+**Done when:** with the synthetic fixtures for a second month, at least 80% of rows are either pre-filled or in the small-payments batch, so the "Needs you" cards are 20% or fewer (on real data that's roughly 25–30 cards a month); the merchant key for UPI rows is the VPA; Mine rows never appear in the sync queue (unit test on the sync filter); the done state's counts match the database.
 
 ---
 

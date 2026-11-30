@@ -1,0 +1,14 @@
+# Never commit real bank statements. Put them here for local testing only.
+private-statements/
+*.real.csv
+*.real.xls
+*.real.xlsx
+*.real.pdf
+
+node_modules/
+.expo/
+dist/
+web-build/
+*.log
+.env
+.env.*

@@ -1,6 +1,6 @@
 # Money Date: design reference
 
-This folder is the design source of truth for the v1 app. It is written so that a coding agent (Claude Code or similar) can build each screen without asking design questions. If something here conflicts with `stage3-mvp-spec.md`, the MVP spec wins on **what** the app does and this folder wins on **how it looks and behaves**.
+This folder is the design source of truth for the v1 app. It is written so that a coding agent (Claude Code or similar) can build each screen without asking design questions. If something here conflicts with `docs/product/mvp-spec.md`, the MVP spec wins on **what** the app does and this folder wins on **how it looks and behaves**.
 
 Working name: **Money Date** (not final).
 
@@ -50,6 +50,6 @@ Welcome / sign in            Home ──► Import ──► Column mapping     
 
 | # | Question | Options in the wireframes | Recommendation |
 |---|---|---|---|
-| D1 | How should the review inbox work? | **1A** one card at a time (`ReviewCards`), **1B** a list with "Accept all" for remembered merchants (`ReviewList`). | Hybrid: 1B's "Pre-filled from last time" list with Accept all at the top, then 1A's one-at-a-time card for "Needs you" rows. After month 2 most rows are remembered, so bulk accept saves the most time; new merchants still get the full card. Build 1B first (simpler), add the card for unknowns second. |
+| D1 | How should the review inbox work? | **1A** one card at a time (`ReviewCards`), **1B** a list with "Accept all" for remembered merchants (`ReviewList`). | **Decided: hybrid.** Small-payments batch first, then 1B's pre-filled list with Accept all, then 1A's one-at-a-time card for whatever's left. Real statements showed ~150 rows a month, mostly small one-off UPI payments, so batching is what keeps the Money Date under 20 minutes. See screens.md §4. |
 | D2 | Where does the Mine/Ours toggle live? | A segmented control at the top of the Spending tab, defaulting to Ours. | Keep it on Spending only. Review already sets scope per row, Funds are always shared, so a global toggle would confuse more than help. |
 | D3 | Is the savings number editable inline or behind an "Edit" button? | Inline input, pre-filled, with a "Use suggested" reset link. | Inline. Overriding is common in month 1 while the classifier is learning. |

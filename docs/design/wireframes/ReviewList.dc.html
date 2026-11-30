@@ -31,6 +31,29 @@ a{color:#1D4ED8}a:hover{color:#1E3A8A}
     <div class="muted" style="font-size: 14px">{{subtitle}}</div>
   </div>
   <div class="body">
+    <sc-if value="{{smallOpen}}" hint-placeholder-val="{{ true }}">
+      <div class="card" style="padding: 16px; display: flex; flex-direction: column; gap: 12px">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px">
+          <span style="display: flex; flex-direction: column; gap: 2px"><span style="font-weight: 700; font-size: 16px">84 small payments under ₹200</span><span class="muted" style="font-size: 12px">Mostly UPI to shops and QR codes</span></span>
+          <span style="font-weight: 700; font-size: 16px">₹7,412</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px">
+          <button class="mini" style="{{smMine}}" onClick="{{smallMine}}">Mine</button>
+          <button class="mini" style="{{smOurs}}" onClick="{{smallOurs}}">Ours</button>
+        </div>
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px"><span class="muted">Category</span>
+          <select style="flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid #D6D3CB; background: #fff; font: inherit; font-size: 13px; padding: 0 6px; color: #1A1A18"><option>Daily spends</option><option>Groceries</option><option>Eating out</option><option>Other</option></select>
+        </label>
+        <button class="btn" style="background: #1A1A18; color: #fff" onClick="{{tagSmall}}">Tag all 84</button>
+        <span class="muted" style="font-size: 12px; text-align: center">Look through them · pull any out to review on its own</span>
+      </div>
+    </sc-if>
+    <sc-if value="{{smallDone}}" hint-placeholder-val="{{ false }}">
+      <div style="background: #EEF6EF; border: 1px solid #C9E3CD; border-radius: 16px; padding: 12px 16px; color: #14532D; font-size: 14px; font-weight: 600; display: flex; justify-content: space-between; align-items: center">
+        <span>✓ 84 small payments tagged {{smallLabel}}</span>
+        <button class="mini" style="border: 0; background: transparent; color: #14532D" onClick="{{untagSmall}}">Undo</button>
+      </div>
+    </sc-if>
     <div style="display: flex; justify-content: space-between; align-items: flex-end">
       <div style="font-size: 15px; font-weight: 700">Pre-filled from last time</div>
       <span class="muted" style="font-size: 13px">tap a tag to flip it</span>
@@ -120,7 +143,7 @@ var LBL = { ours: 'Ours', mine: 'Mine', ignore: 'Ignored' };
 class Component extends DCLogic {
   constructor(p) {
     super(p);
-    this.state = { flips: {}, accepted: false, answers: {} };
+    this.state = { flips: {}, accepted: false, answers: {}, small: null, smallScope: 'ours' };
   }
   renderVals() {
     var s = this.state, self = this;
@@ -146,8 +169,16 @@ class Component extends DCLogic {
       };
     });
     var answered = UNKNOWN.filter(function (u, i) { return !!s.answers[i]; }).length;
-    var left = (s.accepted ? 0 : KNOWN.length) + (UNKNOWN.length - answered);
+    var left = (s.accepted ? 0 : KNOWN.length) + (UNKNOWN.length - answered) + (s.small ? 0 : 84);
+    var selO = 'background:#1D4ED8;color:#fff;border-color:#1D4ED8', selM = 'background:#9A3412;color:#fff;border-color:#9A3412';
     return {
+      smallOpen: !s.small, smallDone: !!s.small,
+      smMine: s.smallScope === 'mine' ? selM : '', smOurs: s.smallScope === 'ours' ? selO : '',
+      smallMine: function () { self.setState({ smallScope: 'mine' }); },
+      smallOurs: function () { self.setState({ smallScope: 'ours' }); },
+      tagSmall: function () { self.setState({ small: s.smallScope }); },
+      untagSmall: function () { self.setState({ small: null }); },
+      smallLabel: (s.small === 'mine' ? 'Mine' : 'Ours') + ' · Daily spends',
       known: known, unknown: unknown,
       knownOpen: !s.accepted, knownDone: s.accepted,
       acceptAll: function () { self.setState({ accepted: true }); },
