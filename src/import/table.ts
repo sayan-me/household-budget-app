@@ -10,6 +10,20 @@ const HEADER_KEYWORDS: { role: ColumnRole; pattern: RegExp }[] = [
 ];
 
 const DATE_CELL = /^\d{1,2}[/-]\d{1,2}[/-]\d{2,4}$/;
+const ISO_DATE_CELL = /^\d{4}-\d{2}-\d{2}$/;
+
+// A first-column cell counts as a data row date whether the statement stores
+// dates as text, real Excel date cells (serial numbers) or Date objects.
+export function isDateLikeCell(cell: Cell): boolean {
+  if (cell === null || cell === undefined || cell === '') return false;
+  if (cell instanceof Date) return !Number.isNaN(cell.getTime());
+  if (typeof cell === 'number') {
+    // Excel serial dates for plausible statement years (1954–2118).
+    return cell >= 10000 && cell <= 100000;
+  }
+  const s = String(cell).trim();
+  return DATE_CELL.test(s) || ISO_DATE_CELL.test(s);
+}
 
 export function findHeaderRow(rows: Row[]): number {
   for (let i = 0; i < rows.length; i++) {
@@ -40,8 +54,7 @@ export function cleanTable(rows: Row[]): Table {
       continue;
     }
 
-    const first = String(row[0] ?? '').trim();
-    if (seenData && !DATE_CELL.test(first)) {
+    if (seenData && !isDateLikeCell(row[0])) {
       // Footer such as "Dr Count", "Generated On", "End Of Statement".
       break;
     }

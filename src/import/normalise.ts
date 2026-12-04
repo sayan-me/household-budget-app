@@ -1,4 +1,5 @@
 import { sha256 } from 'js-sha256';
+import { SSF } from 'xlsx';
 
 import type { Cell, ColumnMapping, NormalisedRow, Row } from './types';
 import { cellToString } from './table';
@@ -7,14 +8,19 @@ export function parseDateCell(cell: Cell): string | null {
   if (cell === null || cell === undefined || cell === '') return null;
 
   if (cell instanceof Date) {
+    // Excel files are read with cellDates:false, so Date objects only come
+    // from parsers that construct local-midnight dates. Local getters keep
+    // the intended calendar day in every timezone.
     return toIso(cell.getFullYear(), cell.getMonth() + 1, cell.getDate());
   }
 
   if (typeof cell === 'number') {
-    // Excel serial date (days since 1899-12-30).
-    const epoch = Date.UTC(1899, 11, 30);
-    const date = new Date(epoch + cell * 86400000);
-    return toIso(date.getUTCFullYear(), date.getUTCMonth() + 1, date.getUTCDate());
+    // Excel serial date, decoded without any timezone arithmetic.
+    const parsed = SSF.parse_date_code(cell);
+    if (parsed && parsed.y && parsed.m && parsed.d) {
+      return toIso(parsed.y, parsed.m, parsed.d);
+    }
+    return null;
   }
 
   const s = String(cell).trim();

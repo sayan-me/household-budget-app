@@ -6,7 +6,9 @@ import type { Cell, ParsedStatement, Row } from './types';
 export function parseExcel(data: ArrayBuffer | Uint8Array | string, format: 'xls' | 'xlsx'): ParsedStatement {
   const workbook = XLSX.read(data, {
     type: typeof data === 'string' ? 'base64' : 'array',
-    cellDates: true,
+    // Keep dates as serial numbers; converting them with cellDates:true uses
+    // local-time Date objects and can shift the day in timezones like IST.
+    cellDates: false,
   });
 
   for (const sheetName of workbook.SheetNames) {
