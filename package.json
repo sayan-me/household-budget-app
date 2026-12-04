@@ -52,6 +52,8 @@
     "web": "expo start --web",
     "test": "jest",
     "test:ist": "TZ=Asia/Kolkata jest",
+    "build:pdf-reader": "node scripts/build-pdf-reader.mjs",
+    "verify:pdf-reader": "node scripts/verify-inline-pdf.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --ext .ts,.tsx"
   },

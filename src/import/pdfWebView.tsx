@@ -11,6 +11,7 @@ interface PendingRequest {
 }
 
 let requestId = 0;
+const EXTRACT_TIMEOUT_MS = 20000;
 
 export function PdfWebView() {
   const webViewRef = useRef<WebView<unknown>>(null);
@@ -23,7 +24,23 @@ export function PdfWebView() {
     const base64 = encode(data.slice().buffer as ArrayBuffer);
 
     return new Promise<string[]>((resolve, reject) => {
-      pending.current.set(id, { resolve, reject });
+      // If the reader fails to load or never answers, fail the import instead
+      // of hanging forever on "Reading…".
+      const timer = setTimeout(() => {
+        pending.current.delete(id);
+        reject(new Error("Couldn't read this PDF."));
+      }, EXTRACT_TIMEOUT_MS);
+
+      pending.current.set(id, {
+        resolve: (lines) => {
+          clearTimeout(timer);
+          resolve(lines);
+        },
+        reject: (error) => {
+          clearTimeout(timer);
+          reject(error);
+        },
+      });
       const run = () => {
         webViewRef.current?.injectJavaScript(
           `window.extractPdf(${id}, ${JSON.stringify(base64)}, ${JSON.stringify(password ?? null)}); true;`
