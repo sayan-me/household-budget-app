@@ -89,19 +89,19 @@ Work top to bottom. Each step ends with tests passing and a short note in `docs/
 - **Done when:** `docs/decisions.md` records, per format, "works / works with caveats / doesn't", and the PDF approach is chosen. If PDF is unworkable, tell the owner before continuing; CSV/XLS/XLSX are required either way.
 
 ### M1 · Foundation
-- [ ] Scaffold Expo + TS strict + Expo Router + ESLint + Jest; scripts above.
-- [ ] `src/theme/tokens.ts`, Inter fonts, the shared components in `design-tokens.md` (start with `Screen`, `Card`, `Row`, `Button`, `Chip`, `ScopePill`, `ScopeButton`, `SegmentedControl`, `Banner`, `MoneyText`, `WeightDots`).
-- [ ] Route tree from `navigation.md` with placeholder screens and the 4-tab bar.
-- [ ] SQLite + Drizzle schema for `accounts, transactions, merchant_rules, categories, loans` (from `docs/product/mvp-spec.md` §6 data model + `bank_id`, `column_mapping_json` per format). Seed categories: Groceries, Daily spends, Eating out, Fuel, Vehicle, Health, Shopping, Home, Utilities, Subscriptions, Fees, Other.
-- [ ] `src/domain/money.ts`: `formatINR` with tests (Indian grouping, minus sign).
+- [x] Scaffold Expo + TS strict + Expo Router + ESLint + Jest; scripts above.
+- [x] `src/theme/tokens.ts`, Inter fonts, the shared components in `design-tokens.md` (start with `Screen`, `Card`, `Row`, `Button`, `Chip`, `ScopePill`, `ScopeButton`, `SegmentedControl`, `Banner`, `MoneyText`, `WeightDots`).
+- [x] Route tree from `navigation.md` with placeholder screens and the 4-tab bar.
+- [x] SQLite + Drizzle schema for `accounts, transactions, merchant_rules, categories, loans` (from `docs/product/mvp-spec.md` §6 data model + `bank_id`, `column_mapping_json` per format). Seed categories: Groceries, Daily spends, Eating out, Fuel, Vehicle, Health, Shopping, Home, Utilities, Subscriptions, Fees, Other.
+- [x] `src/domain/money.ts`: `formatINR` with tests (Indian grouping, minus sign).
 - **Done when:** app runs on iOS and Android simulators showing the 4 tabs styled with tokens; tests pass.
 
 ### M2 · Import
-- [ ] Format detection (CSV / XLS / XLSX / PDF; encrypted or not) per `logic.md` §7.
-- [ ] Header-row detection, preamble/asterisk/footer skipping, column guessing (see `fixtures/statements/README.md`).
-- [ ] HDFC card PDF row parser: `C` = ₹, `+` before `C` = credit, wrapped lines, cardholder sections.
-- [ ] Unlock screen + saved passwords in SecureStore; Import list + column-mapping screens per `screens.md` §3.
-- [ ] Normalise → paise; dedupe hash; "41 rows · 3 already imported, skipped" result.
+- [x] Format detection (CSV / XLS / XLSX / PDF; encrypted or not) per `logic.md` §7.
+- [x] Header-row detection, preamble/asterisk/footer skipping, column guessing (see `fixtures/statements/README.md`).
+- [x] HDFC card PDF row parser: `C` = ₹, `+` before `C` = credit, wrapped lines, cardholder sections.
+- [x] Unlock screen + saved passwords in SecureStore; Import list + column-mapping screens per `screens.md` §3.
+- [x] Normalise → paise; dedupe hash; "41 rows · 3 already imported, skipped" result.
 - **Done when:** all synthetic fixtures import with correct row counts and directions (unit tests), and importing the same file twice adds 0 rows.
 
 ### M3 · Classify and review
