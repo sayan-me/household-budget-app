@@ -40,3 +40,30 @@ Verification:
 - `npm run typecheck`, `npm run lint` — clean.
 
 Next: M3 · Classify and review.
+
+## M1/M2 independent-review fixes — DONE (4 Dec 2026)
+
+An independent review (`m1-m2-review.md`) found M2 was not actually done. All 14 fix items are now implemented on branch `feature/m1-m2-foundation` in small commits:
+
+1. **H1 data loss fixed**: dedupe hash now includes an occurrence index (nth identical row in the file) and card `hh:mm`; genuine duplicate payments in one file are both kept, re-import still adds 0.
+2. **H2 Excel dates fixed**: real Excel date cells no longer end the table early; serials decode via `SSF.parse_date_code` (no timezone arithmetic). `npm run test:ist` runs the suite under `TZ=Asia/Kolkata`.
+3. **H3 encrypted Excel**: now shows an honest "can't open yet, download CSV/unprotected Excel" message instead of a broken unlock. New synthetic fixture `hdfc_savings_sample_locked.xlsx` (`test1234`), incl. UTF-16LE `EncryptionInfo` detection.
+4. **H4/M0 PDF**: pdf.js runs in a hidden `react-native-webview` with bundled assets and password support; `pdfExtract.native.ts` keeps pdf.js out of Hermes. Per-format spike table recorded in `docs/decisions.md`.
+5. **H5 privacy**: picked statement cache copies are deleted in a `finally`; pending bytes/parsed tables are cleared after import or on returning to the list. Test asserts `deleteAsync`.
+6. **H6 SheetJS**: upgraded to 0.20.3 from the official CDN; the high-severity audit advisory is gone.
+7. Saved-passwords screen (Clear per bank / Clear all) and real Settings navigation.
+8. Home steps link to `/import`, review, savings, agenda.
+9. Import copy/states aligned with `screens.md` §3 (month title, ✓ Done, EMI sub-line, Reading…, per-bank hint label, two-line remember toggle, 5-attempt fallback, last-4 mismatch warning, Windows-1252 CSV fallback).
+10. Unlock shows "wrong password" only for genuine `PasswordException`s; other errors surface as import failures.
+11. Real `drizzle-kit` migrations applied with `useMigrations` before the router Stack renders (no more first-frame "no such table").
+12. Exact fixture assertions (395 rows, 392 debits, 3 credits), db-layer re-import test, and component render tests (Button, ScopePill, SegmentedControl).
+13. Cleanup: removed unused `expo-crypto`, tokens replace hard-coded colours/sizes, `.nvmrc` + `engines`, `importRows` runs in one transaction, fake Home shortfall banner removed, `expo install --fix` applied.
+
+Verification: `npm test` 35/35, `npm run test:ist` 35/35, `npm run typecheck` and `npm run lint` clean.
+
+Still open:
+- On-device checks need a phone/emulator: the WebView PDF bridge (plain + locked PDF), and the general "app runs on iOS/Android simulators" check. No real statements have been tested; owner dry run remains.
+- Encrypted Excel is intentionally unsupported (clear fallback message) until a decryption option is chosen.
+- M3 (classify/review) has only `src/domain/merchantKey.ts` drafted; the rest is not started.
+
+Next: M3 · Classify and review.
