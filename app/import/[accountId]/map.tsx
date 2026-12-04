@@ -18,6 +18,7 @@ const ROLE_LABELS: Record<ColumnRole, string> = {
   debit: 'Debit',
   credit: 'Credit',
   drcr: 'Dr / Cr',
+  time: 'Time',
   skip: 'Skip',
 };
 

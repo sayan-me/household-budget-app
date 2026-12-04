@@ -90,16 +90,17 @@ export function normaliseRows(
     }
 
     if (!direction || amountPaise <= 0) continue;
-    out.push({ date, description, amountPaise, direction });
+    const time = cellToString(getCell(row, mapping, 'time'));
+    out.push({ date, description, amountPaise, direction, ...(time ? { time } : {}) });
   }
 
   return out;
 }
 
-export function dedupeHash(accountId: number, row: NormalisedRow): string {
+export function dedupeHash(accountId: number, row: NormalisedRow, occurrence = 1): string {
   const normalisedDescription = row.description.toLowerCase().replace(/\s+/g, ' ').trim();
   return sha256(
-    `${accountId}|${row.date}|${row.amountPaise}|${row.direction}|${normalisedDescription}`
+    `${accountId}|${row.date}|${row.amountPaise}|${row.direction}|${row.time ?? ''}|${normalisedDescription}|${occurrence}`
   );
 }
 
@@ -109,10 +110,18 @@ export function dedupeRows(
   existingHashes: Set<string>
 ): { fresh: (NormalisedRow & { dedupeHash: string })[]; skipped: number } {
   const fresh: (NormalisedRow & { dedupeHash: string })[] = [];
+  const occurrences = new Map<string, number>();
   let skipped = 0;
 
   for (const row of rows) {
-    const hash = dedupeHash(accountId, row);
+    // The nth identical row in this file gets occurrence n, so two genuinely
+    // separate identical payments are both kept, while re-importing the same
+    // file reproduces the same hashes and adds 0 rows.
+    const base = `${row.date}|${row.amountPaise}|${row.direction}|${row.time ?? ''}|${row.description}`;
+    const occurrence = (occurrences.get(base) ?? 0) + 1;
+    occurrences.set(base, occurrence);
+
+    const hash = dedupeHash(accountId, row, occurrence);
     if (existingHashes.has(hash)) {
       skipped++;
       continue;

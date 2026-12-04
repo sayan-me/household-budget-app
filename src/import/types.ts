@@ -15,6 +15,7 @@ export type ColumnRole =
   | 'debit'
   | 'credit'
   | 'drcr'
+  | 'time'
   | 'skip';
 
 export type ColumnMapping = ColumnRole[];
@@ -24,6 +25,7 @@ export interface NormalisedRow {
   description: string;
   amountPaise: number;
   direction: 'debit' | 'credit';
+  time?: string; // hh:mm when the statement has it (card PDFs)
 }
 
 export interface ParsedStatement {

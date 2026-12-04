@@ -21,10 +21,10 @@ export function parseHdfcCardLines(lines: string[]): ParsedStatement {
   return {
     format: 'pdf',
     table: {
-      headers: ['Date', 'Description', 'Amount', 'Dr / Cr'],
+      headers: ['Date', 'Description', 'Amount', 'Dr / Cr', 'Time'],
       rows,
     },
-    suggestedMapping: ['date', 'description', 'amount', 'drcr'],
+    suggestedMapping: ['date', 'description', 'amount', 'drcr', 'time'],
   };
 }
 
@@ -66,7 +66,7 @@ function parseRecord(record: RecordLines): Row | null {
   const match = record.dateLine.match(DATE_LINE);
   if (!match) return null;
 
-  const [, date, , rest] = match;
+  const [, date, time, rest] = match;
   const amountMatch = rest.match(AMOUNT);
   if (!amountMatch || amountMatch.index === undefined) return null;
 
@@ -90,7 +90,7 @@ function parseRecord(record: RecordLines): Row | null {
 
   if (!fullDescription) return null;
 
-  return [date, fullDescription, amount, direction];
+  return [date, fullDescription, amount, direction, time];
 }
 
 function hasUnclosedRef(record: RecordLines): boolean {

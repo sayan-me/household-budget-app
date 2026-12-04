@@ -167,4 +167,33 @@ describe('dedupe', () => {
     const otherAccount = dedupeRows(2, rows, hashes);
     expect(otherAccount.fresh).toHaveLength(rows.length);
   });
+
+  it('keeps genuine duplicate payments in one file, then dedupes on re-import', () => {
+    const row = {
+      date: '2026-10-02',
+      description: 'ZOMATO',
+      amountPaise: 24000,
+      direction: 'debit' as const,
+    };
+    const hashes = new Set<string>();
+    const first = dedupeRows(1, [row, { ...row }], hashes);
+    expect(first.fresh).toHaveLength(2);
+
+    const second = dedupeRows(1, [row, { ...row }], hashes);
+    expect(second.fresh).toHaveLength(0);
+    expect(second.skipped).toBe(2);
+  });
+
+  it('uses card hh:mm to tell same-day same-amount rows apart', () => {
+    const a = {
+      date: '2026-10-02',
+      description: 'ZOMATO',
+      amountPaise: 24000,
+      direction: 'debit' as const,
+      time: '12:10',
+    };
+    const b = { ...a, time: '20:45' };
+    const first = dedupeRows(1, [a, b], new Set<string>());
+    expect(first.fresh).toHaveLength(2);
+  });
 });
