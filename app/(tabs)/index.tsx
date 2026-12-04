@@ -5,10 +5,10 @@ import { Button, Card, Row, Screen } from '../../src/components';
 import { colors, type as typeTokens } from '../../src/theme/tokens';
 
 const STEPS = [
-  { title: 'Import statements', subtitle: 'Done', href: '/import' },
-  { title: 'Review spends', subtitle: 'Done', href: '/(tabs)/review' },
-  { title: "Split this month's savings", subtitle: 'Not yet', href: '/savings' },
-  { title: 'Talk it through together', subtitle: 'Agenda', href: '/agenda' },
+  { title: 'Import statements', subtitle: 'CSV, Excel or PDF', href: '/import' },
+  { title: 'Review spends', subtitle: 'Tag Mine or Ours', href: '/(tabs)/review' },
+  { title: "Split this month's savings", subtitle: 'Weighted funds', href: '/savings' },
+  { title: 'Talk it through together', subtitle: 'The 4-step agenda', href: '/agenda' },
 ] as const;
 
 export default function HomeScreen() {

@@ -104,10 +104,13 @@ export function normaliseRows(
 }
 
 export function dedupeHash(accountId: number, row: NormalisedRow, occurrence = 1): string {
-  const normalisedDescription = row.description.toLowerCase().replace(/\s+/g, ' ').trim();
   return sha256(
-    `${accountId}|${row.date}|${row.amountPaise}|${row.direction}|${row.time ?? ''}|${normalisedDescription}|${occurrence}`
+    `${accountId}|${row.date}|${row.amountPaise}|${row.direction}|${row.time ?? ''}|${normaliseDescription(row.description)}|${occurrence}`
   );
+}
+
+function normaliseDescription(description: string): string {
+  return description.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 export function dedupeRows(
@@ -123,7 +126,7 @@ export function dedupeRows(
     // The nth identical row in this file gets occurrence n, so two genuinely
     // separate identical payments are both kept, while re-importing the same
     // file reproduces the same hashes and adds 0 rows.
-    const base = `${row.date}|${row.amountPaise}|${row.direction}|${row.time ?? ''}|${row.description}`;
+    const base = `${row.date}|${row.amountPaise}|${row.direction}|${row.time ?? ''}|${normaliseDescription(row.description)}`;
     const occurrence = (occurrences.get(base) ?? 0) + 1;
     occurrences.set(base, occurrence);
 
