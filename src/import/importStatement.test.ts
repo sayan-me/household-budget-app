@@ -79,7 +79,8 @@ describe('HDFC savings fixtures (csv / xls / xlsx)', () => {
       'skip',
     ]);
 
-    expect(rows.length).toBeGreaterThan(300);
+    expect(rows).toHaveLength(395);
+    expect(countDirections(rows)).toEqual({ debits: 392, credits: 3 });
     for (const row of rows) {
       expect(row.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       expect(row.amountPaise).toBeGreaterThan(0);
