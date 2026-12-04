@@ -25,7 +25,17 @@ export function parseHdfcCardLines(lines: string[]): ParsedStatement {
       rows,
     },
     suggestedMapping: ['date', 'description', 'amount', 'drcr', 'time'],
+    statementLast4: findStatementLast4(lines),
   };
+}
+
+// HDFC card statements print "Credit Card No. 438898XXXXXX0001".
+function findStatementLast4(lines: string[]): string | undefined {
+  for (const line of lines) {
+    const match = line.match(/XXXXXX(\d{4})/);
+    if (match) return match[1];
+  }
+  return undefined;
 }
 
 function groupTransactionLines(lines: string[]): RecordLines[] {

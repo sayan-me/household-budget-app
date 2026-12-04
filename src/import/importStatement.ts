@@ -49,8 +49,7 @@ export async function parseStatement(
 
   switch (format) {
     case 'csv': {
-      const text = new TextDecoder('utf-8').decode(bytes);
-      return parseCsv(text);
+      return parseCsv(decodeCsvBytes(bytes));
     }
     case 'xls':
     case 'xlsx':
@@ -68,4 +67,13 @@ export function applyMapping(
   accountId: number
 ): NormalisedRow[] {
   return normaliseRows(parsed.table.rows, mapping, accountId);
+}
+
+// Bank CSVs are sometimes Windows-1252 rather than UTF-8.
+function decodeCsvBytes(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
 }

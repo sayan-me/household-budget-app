@@ -1,9 +1,9 @@
 import { useCallback, useState } from 'react';
-import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
-import { Card, Screen } from '../../src/components';
+import { Button, Card, Screen } from '../../src/components';
 import { getDb } from '../../src/db';
 import { accounts, transactions } from '../../src/db/schema';
 import { pickStatementFile } from '../../src/import/file';
@@ -17,8 +17,11 @@ type AccountRow = typeof accounts.$inferSelect & { rowCount: number };
 
 export default function ImportIndexScreen() {
   const [rows, setRows] = useState<AccountRow[]>([]);
+  const [unreviewedCount, setUnreviewedCount] = useState(0);
+  const [readingId, setReadingId] = useState<number | null>(null);
   const setPending = useImportStore((s) => s.setPending);
   const clearPending = useImportStore((s) => s.clear);
+  const month = new Date().toLocaleString('en-US', { month: 'long' });
 
   const refresh = useCallback(() => {
     // Drop any picked bytes/parsed tables from a finished or cancelled import.
@@ -35,6 +38,13 @@ export default function ImportIndexScreen() {
         return { ...account, rowCount: count?.count ?? 0 };
       })
     );
+
+    const unreviewed = db
+      .select({ count: sql<number>`count(*)` })
+      .from(transactions)
+      .where(and(isNull(transactions.reviewedAt), eq(transactions.direction, 'debit')))
+      .get();
+    setUnreviewedCount(unreviewed?.count ?? 0);
   }, [clearPending]);
 
   useFocusEffect(
@@ -62,6 +72,8 @@ export default function ImportIndexScreen() {
     const pending: PendingImport = {
       accountId: account.id,
       accountName: account.name,
+      accountType: account.type,
+      accountLast4: account.name.match(/(\d{4})\s*$/)?.[1],
       bankId: account.bankId,
       fileName: picked.name,
       bytes: picked.bytes,
@@ -69,6 +81,7 @@ export default function ImportIndexScreen() {
       unlockError: false,
     };
     setPending(pending);
+    setReadingId(account.id);
 
     try {
       const parsed = await parseStatement(picked.name, picked.bytes);
@@ -89,11 +102,15 @@ export default function ImportIndexScreen() {
         return;
       }
       Alert.alert('Import failed', error instanceof Error ? error.message : String(error));
+    } finally {
+      setReadingId(null);
     }
   }
 
+  const allDone = rows.length > 0 && rows.every((row) => row.rowCount > 0);
+
   return (
-    <Screen title="Import statements" back="back">
+    <Screen title={`Import ${month}`} back="back">
       <Text style={styles.intro}>
         Download last month&apos;s statement from each bank app (CSV, Excel or PDF), then add it
         here.
@@ -117,17 +134,26 @@ export default function ImportIndexScreen() {
                 </Text>
                 <Text style={styles.accountSub}>
                   {account.rowCount > 0
-                    ? `${account.rowCount} rows imported`
+                    ? `✓ Done · ${account.rowCount} rows`
                     : 'Not imported yet'}
+                  {account.isEmiAccount ? ' · All debits count as loan EMIs' : ''}
                 </Text>
               </View>
               <Pressable
                 onPress={() => handleAddFile(account)}
                 style={styles.addFile}
+                disabled={readingId !== null}
                 accessibilityRole="button"
                 accessibilityLabel={`Add file for ${account.name}`}
               >
-                <Text style={styles.addFileLabel}>Add file</Text>
+                {readingId === account.id ? (
+                  <View style={styles.reading}>
+                    <ActivityIndicator size="small" color={colors.surface} />
+                    <Text style={styles.addFileLabel}>Reading…</Text>
+                  </View>
+                ) : (
+                  <Text style={styles.addFileLabel}>Add file</Text>
+                )}
               </Pressable>
             </View>
           ))
@@ -149,6 +175,13 @@ export default function ImportIndexScreen() {
           Partner imports on their own phone. You only see whether they&apos;re done.
         </Text>
       </Card>
+
+      {allDone ? (
+        <Button
+          label={`Next: review ${unreviewedCount} spends`}
+          onPress={() => router.push('/(tabs)/review')}
+        />
+      ) : null}
     </Screen>
   );
 }
@@ -186,6 +219,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.ink,
   },
   addFileLabel: { ...typeTokens.small, color: colors.surface, fontFamily: typeTokens.bodyStrong.fontFamily },
+  reading: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   addAccount: {
     minHeight: 44,
     justifyContent: 'center',

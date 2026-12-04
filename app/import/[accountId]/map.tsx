@@ -85,6 +85,15 @@ export default function MapScreen() {
         {pending.fileName} · {parsed.table.rows.length} rows found
       </Text>
 
+      {pending.accountLast4 &&
+      parsed.statementLast4 &&
+      pending.accountLast4 !== parsed.statementLast4 ? (
+        <Banner
+          tone="warn"
+          body={`This looks like a statement for ••${parsed.statementLast4}, not ••${pending.accountLast4}. Check before importing.`}
+        />
+      ) : null}
+
       <ScrollView horizontal showsHorizontalScrollIndicator>
         <Card>
           <View style={styles.previewHeader}>

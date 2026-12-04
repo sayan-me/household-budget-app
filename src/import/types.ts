@@ -32,6 +32,7 @@ export interface ParsedStatement {
   format: StatementFormat;
   table: Table;
   suggestedMapping: ColumnMapping;
+  statementLast4?: string;
 }
 
 export interface ImportPreview {

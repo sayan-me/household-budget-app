@@ -5,6 +5,8 @@ import type { ParsedStatement } from '../import/types';
 export interface PendingImport {
   accountId: number;
   accountName: string;
+  accountType: 'bank' | 'card';
+  accountLast4?: string;
   bankId: string;
   fileName: string;
   bytes: Uint8Array;

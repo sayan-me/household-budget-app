@@ -17,6 +17,7 @@ export default function UnlockScreen() {
   const clearPending = useImportStore((s) => s.clear);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(pending?.unlockError ?? false);
+  const [attempts, setAttempts] = useState(pending?.unlockError ? 1 : 0);
   const [remember, setRemember] = useState(pending?.unlockError ?? false);
   const [busy, setBusy] = useState(false);
 
@@ -54,8 +55,18 @@ export default function UnlockScreen() {
       Alert.alert('Import complete', message);
       clearPending();
       router.dismissTo('/import');
-    } catch {
-      setError(true);
+    } catch (unlockError) {
+      // Only a genuine pdf.js PasswordException means "wrong password";
+      // anything else is an import failure and should say so.
+      if (isPasswordError(unlockError)) {
+        setError(true);
+        setAttempts((count) => count + 1);
+      } else {
+        Alert.alert(
+          'Import failed',
+          unlockError instanceof Error ? unlockError.message : String(unlockError)
+        );
+      }
     } finally {
       setBusy(false);
     }
@@ -90,15 +101,23 @@ export default function UnlockScreen() {
           That password didn&apos;t open the file. Check the hint below and try again.
         </Text>
       ) : null}
+      {attempts >= 5 ? (
+        <Text style={styles.error}>
+          Still stuck? Download the Excel/CSV version from your bank app instead.
+        </Text>
+      ) : null}
 
       <View style={styles.hint}>
         <Text style={styles.hintText}>
-          <Text style={styles.hintBold}>Hint:</Text> {bankPasswordHint(pending.bankId)}
+          <Text style={styles.hintBold}>
+            Hint for {pending.bankId.toUpperCase()} {pending.accountType === 'card' ? 'cards' : 'accounts'}:
+          </Text>{' '}
+          {bankPasswordHint(pending.bankId)}
         </Text>
       </View>
 
       <Switch
-        label={`Remember for ${pending.bankId.toUpperCase()}. Kept in this phone's secure keychain.`}
+        label={`Remember for ${pending.bankId.toUpperCase()}\nClear it any time in Settings.`}
         value={remember}
         onChange={setRemember}
       />
@@ -114,6 +133,11 @@ export default function UnlockScreen() {
       </Text>
     </Screen>
   );
+}
+
+function isPasswordError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  return error.name === 'PasswordException' || /incorrect password/i.test(error.message);
 }
 
 const styles = StyleSheet.create({
