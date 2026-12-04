@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
 
-import { Banner, Button, Card, Row, Screen } from '../../src/components';
+import { Button, Card, Row, Screen } from '../../src/components';
 import { colors, type as typeTokens } from '../../src/theme/tokens';
 
 const STEPS = [
@@ -14,7 +14,6 @@ const STEPS = [
 export default function HomeScreen() {
   return (
     <Screen title="Money Date" right={<Text style={styles.month}>Nov</Text>}>
-      <Banner tone="warn" body="Vehicle maintenance will be ₹6,000 short. Car insurance is due in March." />
       <Card variant="list">
         <Text style={styles.planTitle}>Tonight&apos;s plan · about 15 min</Text>
         {STEPS.map((step, index) => (

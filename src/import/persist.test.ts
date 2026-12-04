@@ -6,8 +6,8 @@ import type { NormalisedRow } from './types';
 // for real).
 const inserted: { dedupeHash: string }[] = [];
 
-jest.mock('../db', () => ({
-  getDb: () => ({
+jest.mock('../db', () => {
+  const api = {
     select: () => ({
       from: () => ({
         where: () => ({
@@ -22,8 +22,14 @@ jest.mock('../db', () => ({
         },
       }),
     }),
-  }),
-}));
+  };
+  return {
+    getDb: () => ({
+      ...api,
+      transaction: (fn: (tx: typeof api) => void) => fn(api),
+    }),
+  };
+});
 
 const ROWS: NormalisedRow[] = [
   { date: '2026-08-01', description: 'NEFT CR SALARY', amountPaise: 12000000, direction: 'credit' },

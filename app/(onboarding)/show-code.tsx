@@ -1,11 +1,12 @@
 import { Text } from 'react-native';
 
 import { Banner, Screen } from '../../src/components';
+import { colors } from '../../src/theme/tokens';
 
 export default function ShowCodeScreen() {
   return (
     <Screen title="Show this to your partner" back="back">
-      <Text style={{ color: '#5E5D58' }}>
+      <Text style={{ color: colors.inkMuted }}>
         They open Money Date, tap “Join my partner” and scan.
       </Text>
       <Banner

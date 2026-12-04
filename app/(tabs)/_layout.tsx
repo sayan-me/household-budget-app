@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { Briefcase, Home, Inbox, Users } from 'lucide-react-native';
+import { Blend, Briefcase, Home, Inbox } from 'lucide-react-native';
 
 import { colors, type as typeTokens } from '../../src/theme/tokens';
 
@@ -17,8 +17,9 @@ export default function TabsLayout() {
         },
         tabBarLabelStyle: {
           fontFamily: typeTokens.caption.fontFamily,
-          fontSize: 11,
-          lineHeight: 14,
+          fontSize: typeTokens.caption.fontSize,
+          lineHeight: typeTokens.caption.lineHeight,
+          fontWeight: '600',
         },
       }}
     >
@@ -40,7 +41,7 @@ export default function TabsLayout() {
         name="spending"
         options={{
           title: 'Spending',
-          tabBarIcon: ({ color }) => <Users size={22} color={color} />,
+          tabBarIcon: ({ color }) => <Blend size={22} color={color} />,
         }}
       />
       <Tabs.Screen

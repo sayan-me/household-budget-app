@@ -6,6 +6,9 @@
 - **Dedupe hash input**: `sha256(accountId|date|amountPaise|direction|time|normalisedDescription|occurrence)`. Direction is included so a debit and an identical-amount credit on the same day from the same description don't collide. `time` is the card PDF `hh:mm`. `occurrence` is the nth identical row within the file, so two genuine identical payments are both kept while re-importing the same file still adds 0 rows.
 - **Encrypted Excel (.xls/.xlsx)**: SheetJS community build cannot decrypt modern Excel encryption. Encrypted Excel files show "This Excel file is password-protected and we can't open it yet. Download the CSV or unprotected Excel version from your bank app." instead of the unlock screen (owner-approved, 4 Dec 2026). Synthetic fixture: `hdfc_savings_sample_locked.xlsx` (`test1234`).
 - **PDF column mapping**: the PDF parser emits a normalised 4-column table (Date, Description, Amount, Dr / Cr) plus a hidden Time column used for dedupe, so the same column-mapping screen and per-account/per-format saved mapping apply to PDFs too.
+- **`js-sha256`**: synchronous sha256 that runs identically in Hermes and Node for dedupe hashes; `expo-crypto` is async and was removed as unused.
+- **`base64-arraybuffer`**: converts statement bytes to/from base64 for file reads and the WebView bridge without relying on Node's `Buffer`.
+- **SheetJS source**: `xlsx` is installed from the official SheetJS CDN (0.20.3) because the npm 0.18.5 release has known high-severity advisories (owner-approved, 4 Dec 2026).
 
 ## M0 · Spike results per format
 

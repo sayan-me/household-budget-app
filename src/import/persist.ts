@@ -19,19 +19,21 @@ export async function importRows(
   const hashes = new Set(existing.map((r) => r.dedupeHash));
   const { fresh, skipped } = dedupeRows(accountId, rows, hashes);
 
-  for (const row of fresh) {
-    db.insert(transactions)
-      .values({
-        accountId,
-        date: row.date,
-        amountPaise: row.amountPaise,
-        direction: row.direction,
-        description: row.description,
-        kind: row.direction === 'debit' ? 'spend' : 'income',
-        dedupeHash: row.dedupeHash,
-      })
-      .run();
-  }
+  db.transaction((tx) => {
+    for (const row of fresh) {
+      tx.insert(transactions)
+        .values({
+          accountId,
+          date: row.date,
+          amountPaise: row.amountPaise,
+          direction: row.direction,
+          description: row.description,
+          kind: row.direction === 'debit' ? 'spend' : 'income',
+          dedupeHash: row.dedupeHash,
+        })
+        .run();
+    }
+  });
 
   return { added: fresh.length, skipped };
 }

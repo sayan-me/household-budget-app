@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.m,
     backgroundColor: colors.surface,
     color: colors.ink,
-    fontSize: 18,
+    fontSize: typeTokens.amount.fontSize,
   },
   error: { ...typeTokens.small, color: colors.mine, fontFamily: typeTokens.bodyStrong.fontFamily },
   hint: {
