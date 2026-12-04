@@ -1,10 +1,20 @@
-// PDF text extraction using pdf.js. Used in Node-based tests and in the
-// hidden WebView bridge on device (the WebView loads the same pdf.js build).
+// Default (Node) PDF text extraction using pdf.js. On native platforms Metro
+// resolves pdfExtract.native.ts instead, which uses the hidden WebView bridge.
+
+export type PdfExtractorHandler = (data: Uint8Array, password?: string) => Promise<string[]>;
+
+let handler: PdfExtractorHandler | null = null;
+
+export function registerPdfExtractor(next: PdfExtractorHandler | null): void {
+  handler = next;
+}
 
 export async function extractPdfTextLines(
   data: Uint8Array,
   password?: string
 ): Promise<string[]> {
+  if (handler) return handler(data, password);
+
   const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
   const doc = await pdfjs.getDocument({ data, password }).promise;
   const lines: string[] = [];

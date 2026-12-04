@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { View } from 'react-native';
 import { Stack } from 'expo-router';
 import {
   useFonts,
@@ -10,6 +11,7 @@ import {
 import * as SplashScreen from 'expo-splash-screen';
 
 import { initDatabase } from '../src/db';
+import { PdfWebView } from '../src/import/pdfWebView';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -36,15 +38,18 @@ export default function RootLayout() {
   }
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(onboarding)" />
-      <Stack.Screen name="(tabs)" />
-      <Stack.Screen name="import" />
-      <Stack.Screen name="savings" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="agenda" options={{ presentation: 'fullScreenModal' }} />
-      <Stack.Screen name="upcoming/new" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="funds/[fundId]" />
-      <Stack.Screen name="settings" />
-    </Stack>
+    <View style={{ flex: 1 }}>
+      <PdfWebView />
+      <Stack screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="(onboarding)" />
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="import" />
+        <Stack.Screen name="savings" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="agenda" options={{ presentation: 'fullScreenModal' }} />
+        <Stack.Screen name="upcoming/new" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="funds/[fundId]" />
+        <Stack.Screen name="settings" />
+      </Stack>
+    </View>
   );
 }
