@@ -14,6 +14,7 @@ import { colors, radius, space, type as typeTokens } from '../../../src/theme/to
 export default function UnlockScreen() {
   const pending = useImportStore((s) => s.pending);
   const setPending = useImportStore((s) => s.setPending);
+  const clearPending = useImportStore((s) => s.clear);
   const [password, setPassword] = useState('');
   const [error, setError] = useState(pending?.unlockError ?? false);
   const [remember, setRemember] = useState(pending?.unlockError ?? false);
@@ -51,6 +52,7 @@ export default function UnlockScreen() {
             ? `${result.added} rows · ${result.skipped} already imported, skipped`
             : `${result.added} rows imported`;
       Alert.alert('Import complete', message);
+      clearPending();
       router.dismissTo('/import');
     } catch {
       setError(true);

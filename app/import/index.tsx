@@ -18,8 +18,11 @@ type AccountRow = typeof accounts.$inferSelect & { rowCount: number };
 export default function ImportIndexScreen() {
   const [rows, setRows] = useState<AccountRow[]>([]);
   const setPending = useImportStore((s) => s.setPending);
+  const clearPending = useImportStore((s) => s.clear);
 
   const refresh = useCallback(() => {
+    // Drop any picked bytes/parsed tables from a finished or cancelled import.
+    clearPending();
     const db = getDb();
     const list = db.select().from(accounts).all();
     setRows(
@@ -32,7 +35,7 @@ export default function ImportIndexScreen() {
         return { ...account, rowCount: count?.count ?? 0 };
       })
     );
-  }, []);
+  }, [clearPending]);
 
   useFocusEffect(
     useCallback(() => {

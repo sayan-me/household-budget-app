@@ -22,12 +22,17 @@ export async function pickStatementFile(): Promise<PickedStatement | null> {
   if (result.canceled || result.assets.length === 0) return null;
   const asset = result.assets[0];
 
-  const base64 = await FileSystem.readAsStringAsync(asset.uri, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  try {
+    const base64 = await FileSystem.readAsStringAsync(asset.uri, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
 
-  return {
-    name: asset.name,
-    bytes: new Uint8Array(decode(base64)),
-  };
+    return {
+      name: asset.name,
+      bytes: new Uint8Array(decode(base64)),
+    };
+  } finally {
+    // The statement is read into memory; never leave a plaintext copy behind.
+    await FileSystem.deleteAsync(asset.uri, { idempotent: true });
+  }
 }

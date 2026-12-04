@@ -24,6 +24,7 @@ const ROLE_LABELS: Record<ColumnRole, string> = {
 
 export default function MapScreen() {
   const pending = useImportStore((s) => s.pending);
+  const clearPending = useImportStore((s) => s.clear);
   const parsed = pending?.parsed;
   const [mapping, setMapping] = useState<ColumnRole[]>(parsed?.suggestedMapping ?? []);
   const [busy, setBusy] = useState(false);
@@ -64,6 +65,7 @@ export default function MapScreen() {
               ? `${result.added} rows · ${result.skipped} already imported, skipped`
               : `${result.added} rows imported`;
         Alert.alert('Import complete', message);
+        clearPending();
         router.dismissTo('/import');
       }
     } catch (error) {
