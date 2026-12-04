@@ -2,7 +2,6 @@ import { openDatabaseSync, SQLiteDatabase } from 'expo-sqlite';
 import { drizzle } from 'drizzle-orm/expo-sqlite';
 
 import * as schema from './schema';
-import { migration } from './migrations/0000_initial';
 import { categories } from './schema';
 
 const CATEGORY_SEED = [
@@ -21,7 +20,6 @@ const CATEGORY_SEED = [
 ];
 
 let dbInstance: ReturnType<typeof drizzle<typeof schema>> | null = null;
-let initDone = false;
 
 export function getDb() {
   if (!dbInstance) {
@@ -35,17 +33,10 @@ export function getRawDb(): SQLiteDatabase {
   return getDb().$client;
 }
 
-export function initDatabase() {
-  if (initDone) return;
+// Migrations run through useMigrations in app/_layout.tsx before the router
+// Stack renders, so no screen can query a table that doesn't exist yet.
+export function seedCategories() {
   const sqlite = getRawDb();
-
-  sqlite.execSync(migration);
-  seedCategories(sqlite);
-
-  initDone = true;
-}
-
-function seedCategories(sqlite: SQLiteDatabase) {
   const existing = sqlite.getFirstSync<{ count: number }>(
     'SELECT COUNT(*) AS count FROM categories'
   );

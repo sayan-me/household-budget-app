@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Stack } from 'expo-router';
 import {
   useFonts,
@@ -9,8 +9,10 @@ import {
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
 import * as SplashScreen from 'expo-splash-screen';
+import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 
-import { initDatabase } from '../src/db';
+import { getDb, seedCategories } from '../src/db';
+import migrations from '../src/db/migrations/migrations';
 import { PdfWebView } from '../src/import/pdfWebView';
 
 SplashScreen.preventAutoHideAsync();
@@ -23,17 +25,31 @@ export default function RootLayout() {
     Inter_700Bold,
   });
 
-  useEffect(() => {
-    initDatabase();
-  }, []);
+  // Open the database and migrate before any screen can query it.
+  const db = getDb();
+  const migrationsState = useMigrations(db, migrations);
 
   useEffect(() => {
-    if (loaded || error) {
+    if (migrationsState.success) {
+      seedCategories();
+    }
+  }, [migrationsState.success]);
+
+  useEffect(() => {
+    if (loaded && migrationsState.success) {
       SplashScreen.hideAsync();
     }
-  }, [loaded, error]);
+  }, [loaded, migrationsState.success]);
 
-  if (!loaded && !error) {
+  if (migrationsState.error) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Text>Couldn&apos;t open the local database: {migrationsState.error.message}</Text>
+      </View>
+    );
+  }
+
+  if ((!loaded && !error) || !migrationsState.success) {
     return null;
   }
 
