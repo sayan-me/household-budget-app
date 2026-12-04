@@ -20,8 +20,12 @@ export function detectFormat(fileName: string, bytes?: Uint8Array): StatementFor
 }
 
 export function isEncryptedXlsx(bytes: Uint8Array): boolean {
-  // Modern encrypted .xlsx files are OLE/CFB containers, not ZIPs.
-  return matchesMagic(bytes, OLE_MAGIC) && containsAscii(bytes, 'EncryptionInfo');
+  // Modern encrypted .xls/.xlsx files are OLE/CFB containers, not ZIPs.
+  // The EncryptionInfo directory entry is stored as UTF-16LE on some writers.
+  return (
+    matchesMagic(bytes, OLE_MAGIC) &&
+    (containsAscii(bytes, 'EncryptionInfo') || containsUtf16Le(bytes, 'EncryptionInfo'))
+  );
 }
 
 export function isEncryptedPdf(bytes: Uint8Array): boolean {
@@ -34,6 +38,25 @@ function matchesMagic(bytes: Uint8Array, magic: number[]): boolean {
 }
 
 function containsAscii(bytes: Uint8Array, needle: string): boolean {
-  const haystack = new TextDecoder('latin1').decode(bytes);
-  return haystack.includes(needle);
+  const pattern = Array.from(needle, (c) => c.charCodeAt(0) & 0xff);
+  return containsPattern(bytes, pattern);
+}
+
+function containsUtf16Le(bytes: Uint8Array, needle: string): boolean {
+  const pattern: number[] = [];
+  for (const c of needle) {
+    const code = c.charCodeAt(0);
+    pattern.push(code & 0xff, (code >> 8) & 0xff);
+  }
+  return containsPattern(bytes, pattern);
+}
+
+function containsPattern(bytes: Uint8Array, pattern: number[]): boolean {
+  outer: for (let i = 0; i + pattern.length <= bytes.length; i++) {
+    for (let j = 0; j < pattern.length; j++) {
+      if (bytes[i + j] !== pattern[j]) continue outer;
+    }
+    return true;
+  }
+  return false;
 }

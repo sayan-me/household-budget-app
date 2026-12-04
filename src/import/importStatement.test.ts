@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { parseStatement, applyMapping, PasswordRequiredError } from './importStatement';
+import { parseStatement, applyMapping, PasswordRequiredError, EncryptedExcelUnsupportedError } from './importStatement';
 import { dedupeRows } from './normalise';
 import { detectFormat, isEncryptedPdf, isEncryptedXlsx } from './detect';
 import type { NormalisedRow } from './types';
@@ -60,6 +60,7 @@ describe('format detection', () => {
 
   it('detects encryption', () => {
     expect(isEncryptedXlsx(fixtureBytes('hdfc_savings_sample.xlsx'))).toBe(false);
+    expect(isEncryptedXlsx(fixtureBytes('hdfc_savings_sample_locked.xlsx'))).toBe(true);
     expect(isEncryptedPdf(fixtureBytes('hdfc_card_sample.pdf'))).toBe(false);
     expect(isEncryptedPdf(fixtureBytes('hdfc_card_sample_locked.pdf'))).toBe(true);
   });
@@ -143,6 +144,18 @@ describe('HDFC card PDF fixtures', () => {
     const locked = await parseFixture('hdfc_card_sample_locked.pdf', 'test1234');
     const unlocked = await parseFixture('hdfc_card_sample.pdf');
     expect(locked.rows).toEqual(unlocked.rows);
+  });
+});
+
+describe('encrypted Excel', () => {
+  it('shows the clear fallback message instead of the unlock screen', async () => {
+    await expect(parseFixture('hdfc_savings_sample_locked.xlsx')).rejects.toBeInstanceOf(
+      EncryptedExcelUnsupportedError
+    );
+    // Even with the right password we route to the same honest message.
+    await expect(parseFixture('hdfc_savings_sample_locked.xlsx', 'test1234')).rejects.toThrow(
+      "This Excel file is password-protected and we can't open it yet. Download the CSV or unprotected Excel version from your bank app."
+    );
   });
 });
 

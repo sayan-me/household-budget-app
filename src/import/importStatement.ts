@@ -13,6 +13,15 @@ export class PasswordRequiredError extends Error {
   }
 }
 
+export class EncryptedExcelUnsupportedError extends Error {
+  constructor() {
+    super(
+      "This Excel file is password-protected and we can't open it yet. Download the CSV or unprotected Excel version from your bank app."
+    );
+    this.name = 'EncryptedExcelUnsupportedError';
+  }
+}
+
 export class UnsupportedFormatError extends Error {
   constructor(fileName: string) {
     super(`We can read CSV, Excel and PDF statements. (${fileName})`);
@@ -28,8 +37,11 @@ export async function parseStatement(
   const format = detectFormat(fileName, bytes);
   if (!format) throw new UnsupportedFormatError(fileName);
 
-  if (format === 'xlsx' && isEncryptedXlsx(bytes) && !password) {
-    throw new PasswordRequiredError('xlsx');
+  // SheetJS (community build) cannot decrypt modern encrypted Excel files, so
+  // encrypted .xls/.xlsx go straight to a clear fallback message instead of
+  // the unlock screen. Recorded in docs/decisions.md.
+  if ((format === 'xls' || format === 'xlsx') && isEncryptedXlsx(bytes)) {
+    throw new EncryptedExcelUnsupportedError();
   }
   if (format === 'pdf' && isEncryptedPdf(bytes) && !password) {
     throw new PasswordRequiredError('pdf');
