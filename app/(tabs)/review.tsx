@@ -154,6 +154,7 @@ export default function ReviewScreen() {
       title="Review spends"
       subtitle={`${reviewed} of ${total}`}
       bottomInset={false}
+      scrollKey={itemKey}
       footer={
         step === 'done' ? undefined : (
           <ActionBar

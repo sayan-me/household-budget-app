@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -42,9 +42,24 @@ interface ScreenProps {
   footer?: React.ReactNode;
   /** False on tab screens: the tab bar already sits over the home-indicator area. */
   bottomInset?: boolean;
+  /** When this value changes, the content scrolls back to the top (e.g. next review card). */
+  scrollKey?: string | number;
 }
 
-export function Screen({ title, subtitle, back, right, children, footer, bottomInset = true }: ScreenProps) {
+export function Screen({
+  title,
+  subtitle,
+  back,
+  right,
+  children,
+  footer,
+  bottomInset = true,
+  scrollKey,
+}: ScreenProps) {
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [scrollKey]);
   const safeInsets = useSafeAreaInsets();
   const insets = bottomInset ? safeInsets : { ...safeInsets, bottom: 0 };
   const router = useRouter();
@@ -84,6 +99,7 @@ export function Screen({ title, subtitle, back, right, children, footer, bottomI
       </View>
 
       <ScrollView
+        ref={scrollRef}
         contentContainerStyle={[
           styles.body,
           { paddingBottom: insets.bottom + (footer ? 0 : space.xl) },
