@@ -21,3 +21,6 @@ export function checkNewCategory(
   if (match) return { ok: true, name: match.name, existingId: match.id };
   return { ok: true, name: name.charAt(0).toUpperCase() + name.slice(1), existingId: null };
 }
+
+/** Labels follow the same rules as categories: tidy, reuse case-insensitive matches, 30 chars max. */
+export const checkNewLabel = checkNewCategory;

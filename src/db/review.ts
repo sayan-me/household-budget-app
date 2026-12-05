@@ -4,7 +4,7 @@
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 
 import { getDb } from './index';
-import { accounts, categories, transactions } from './schema';
+import { accounts, categories, labels, transactionLabels, transactions } from './schema';
 import type { ReviewRow } from '../domain/review';
 
 // Rows that belong in review: money going out as a spend, card EMI or cash.
@@ -52,8 +52,26 @@ export function addCategory(name: string): { id: number; name: string } {
   return row;
 }
 
+export function listLabels(): { id: number; name: string }[] {
+  return getDb().select().from(labels).orderBy(labels.name).all();
+}
+
+/** Adds a label the person typed (already checked by checkNewLabel). */
+export function addLabel(name: string): { id: number; name: string } {
+  const db = getDb();
+  db.insert(labels).values({ name }).onConflictDoNothing().run();
+  const row = db.select().from(labels).where(eq(labels.name, name)).get();
+  if (!row) throw new Error(`Couldn't save the label "${name}".`);
+  return row;
+}
+
 /** Tags rows. A missing category commits as "Other" (screens.md §4: never block). */
-export function commitReview(ids: number[], scope: 'mine' | 'ours' | 'ignore', categoryId: number | null): void {
+export function commitReview(
+  ids: number[],
+  scope: 'mine' | 'ours' | 'ignore',
+  categoryId: number | null,
+  labelIds: number[] = []
+): void {
   if (ids.length === 0) return;
   const db = getDb();
   let category = categoryId;
@@ -64,11 +82,21 @@ export function commitReview(ids: number[], scope: 'mine' | 'ours' | 'ignore', c
     .set({ scope, categoryId: category, reviewedAt: new Date().toISOString() })
     .where(inArray(transactions.id, ids))
     .run();
+  if (labelIds.length > 0) {
+    db.transaction((tx) => {
+      for (const transactionId of ids) {
+        for (const labelId of labelIds) {
+          tx.insert(transactionLabels).values({ transactionId, labelId }).onConflictDoNothing().run();
+        }
+      }
+    });
+  }
 }
 
-/** Undo puts rows back to unreviewed (they had no tags before review). */
+/** Undo puts rows back to unreviewed (they had no tags or labels before review). */
 export function undoReview(ids: number[]): void {
   if (ids.length === 0) return;
+  getDb().delete(transactionLabels).where(inArray(transactionLabels.transactionId, ids)).run();
   getDb()
     .update(transactions)
     .set({ scope: null, categoryId: null, reviewedAt: null })

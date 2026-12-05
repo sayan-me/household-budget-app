@@ -6,13 +6,15 @@ import { X } from 'lucide-react-native';
 import { Button, Card, Chip, MoneyText, Row, Screen, ScopeButton } from '../../src/components';
 import {
   addCategory,
+  addLabel,
   commitReview,
   countReviewed,
   listCategories,
+  listLabels,
   listUnreviewed,
   undoReview,
 } from '../../src/db/review';
-import { checkNewCategory } from '../../src/domain/categories';
+import { checkNewCategory, checkNewLabel } from '../../src/domain/categories';
 import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
 import { formatShortDate, splitReviewQueue, sumPaise, type ReviewRow } from '../../src/domain/review';
@@ -20,8 +22,15 @@ import { colors, radius, size, space, type as typeTokens } from '../../src/theme
 
 type Scope = 'mine' | 'ours' | 'ignore';
 type Category = { id: number; name: string };
-/** Returns an error message, or null once the category exists and is selected. */
-type CreateCategory = (input: string) => { category: Category } | { error: string };
+/** Creates (or finds) a category or label from typed text, or says what's wrong. */
+type CreateItem = (input: string) => { item: Category } | { error: string };
+/** What the category and label pickers need, passed down as one bundle. */
+interface Pickers {
+  categories: Category[];
+  labels: Category[];
+  createCategory: CreateItem;
+  createLabel: CreateItem;
+}
 interface Committed {
   ids: number[];
   // Set for a batch tag, so the banner can say what happened.
@@ -33,6 +42,7 @@ export default function ReviewScreen() {
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [reviewed, setReviewed] = useState(0);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [labels, setLabels] = useState<Category[]>([]);
   const [pulledOut, setPulledOut] = useState<Set<number>>(new Set());
   const [history, setHistory] = useState<Committed[]>([]);
 
@@ -40,6 +50,7 @@ export default function ReviewScreen() {
     setRows(listUnreviewed());
     setReviewed(countReviewed());
     setCategories(listCategories());
+    setLabels(listLabels());
   }, []);
 
   useFocusEffect(reload);
@@ -47,8 +58,8 @@ export default function ReviewScreen() {
   const { small, needsYou } = useMemo(() => splitReviewQueue(rows, pulledOut), [rows, pulledOut]);
   const total = reviewed + rows.length;
 
-  function commit(ids: number[], scope: Scope, categoryId: number | null, batchLabel?: string) {
-    commitReview(ids, scope, categoryId);
+  function commit(ids: number[], scope: Scope, categoryId: number | null, labelIds: number[], batchLabel?: string) {
+    commitReview(ids, scope, categoryId, labelIds);
     setHistory((h) => [...h, { ids, batchLabel, scope }]);
     reload();
   }
@@ -61,13 +72,23 @@ export default function ReviewScreen() {
     reload();
   }
 
-  const createCategory: CreateCategory = (input) => {
-    const check = checkNewCategory(input, categories);
-    if (!check.ok) return { error: check.error };
-    const category =
-      check.existingId !== null ? { id: check.existingId, name: check.name } : addCategory(check.name);
-    setCategories(listCategories());
-    return { category };
+  const pickers: Pickers = {
+    categories,
+    labels,
+    createCategory: (input) => {
+      const check = checkNewCategory(input, categories);
+      if (!check.ok) return { error: check.error };
+      const item = check.existingId !== null ? { id: check.existingId, name: check.name } : addCategory(check.name);
+      setCategories(listCategories());
+      return { item };
+    },
+    createLabel: (input) => {
+      const check = checkNewLabel(input, labels);
+      if (!check.ok) return { error: check.error };
+      const item = check.existingId !== null ? { id: check.existingId, name: check.name } : addLabel(check.name);
+      setLabels(listLabels());
+      return { item };
+    },
   };
 
   const lastBatch = history[history.length - 1]?.batchLabel;
@@ -97,13 +118,13 @@ export default function ReviewScreen() {
       {small.length > 0 ? (
         <SmallBatch
           rows={small}
-          categories={categories}
-          onCreateCategory={createCategory}
-          onTag={(scope, category) =>
+          pickers={pickers}
+          onTag={(scope, category, labelIds) =>
             commit(
               small.map((r) => r.id),
               scope,
               category.id,
+              labelIds,
               `✓ ${small.length} tagged as ${scope === 'mine' ? 'Mine' : 'Ours'} · ${category.name}`
             )
           }
@@ -116,10 +137,9 @@ export default function ReviewScreen() {
           key={needsYou[0].id}
           row={needsYou[0]}
           remaining={needsYou.length - 1}
-          categories={categories}
-          onCreateCategory={createCategory}
+          pickers={pickers}
           canUndo={history.length > 0}
-          onCommit={(scope, categoryId) => commit([needsYou[0].id], scope, categoryId)}
+          onCommit={(scope, categoryId, labelIds) => commit([needsYou[0].id], scope, categoryId, labelIds)}
           onUndo={undo}
         />
       ) : null}
@@ -146,20 +166,20 @@ export default function ReviewScreen() {
 
 function SmallBatch({
   rows,
-  categories,
-  onCreateCategory,
+  pickers,
   onTag,
   onPullOut,
 }: {
   rows: ReviewRow[];
-  categories: Category[];
-  onCreateCategory: CreateCategory;
-  onTag: (scope: 'mine' | 'ours', category: Category) => void;
+  pickers: Pickers;
+  onTag: (scope: 'mine' | 'ours', category: Category, labelIds: number[]) => void;
   onPullOut: (id: number) => void;
 }) {
   const [scope, setScope] = useState<'mine' | 'ours'>('ours');
   const [categoryName, setCategoryName] = useState('Daily spends');
+  const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
+  const { categories } = pickers;
   const category = categories.find((c) => c.name === categoryName) ?? categories[0];
 
   return (
@@ -178,14 +198,20 @@ function SmallBatch({
         </View>
       </View>
 
-      <CategoryChips
-        categories={categories}
-        selected={categoryName}
-        onSelect={setCategoryName}
-        onCreate={onCreateCategory}
+      <CategoryAndLabels
+        pickers={pickers}
+        categoryName={categoryName}
+        onCategory={setCategoryName}
+        labelNames={labelNames}
+        onLabels={setLabelNames}
       />
 
-      {category ? <Button label={`Tag all ${rows.length}`} onPress={() => onTag(scope, category)} /> : null}
+      {category ? (
+        <Button
+          label={`Tag all ${rows.length}`}
+          onPress={() => onTag(scope, category, labelIdsFor(pickers.labels, labelNames))}
+        />
+      ) : null}
       <Button variant="link" label={open ? 'Hide them' : 'Look through them'} onPress={() => setOpen(!open)} />
 
       {open
@@ -224,24 +250,24 @@ function SmallBatch({
 function NeedsYouCard({
   row,
   remaining,
-  categories,
-  onCreateCategory,
+  pickers,
   canUndo,
   onCommit,
   onUndo,
 }: {
   row: ReviewRow;
   remaining: number;
-  categories: Category[];
-  onCreateCategory: CreateCategory;
+  pickers: Pickers;
   canUndo: boolean;
-  onCommit: (scope: Scope, categoryId: number | null) => void;
+  onCommit: (scope: Scope, categoryId: number | null, labelIds: number[]) => void;
   onUndo: () => void;
 }) {
   const parsed = parseNarration(row.description);
   const [categoryName, setCategoryName] = useState<string | null>(null);
+  const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
   const [showRaw, setShowRaw] = useState(false);
-  const categoryId = categories.find((c) => c.name === categoryName)?.id ?? null;
+  const categoryId = pickers.categories.find((c) => c.name === categoryName)?.id ?? null;
+  const labelIds = labelIdsFor(pickers.labels, labelNames);
 
   return (
     <View style={styles.needsYou}>
@@ -279,21 +305,21 @@ function NeedsYouCard({
           </Text>
         ) : null}
 
-        <Text style={styles.label}>Category</Text>
-        <CategoryChips
-        categories={categories}
-        selected={categoryName}
-        onSelect={setCategoryName}
-        onCreate={onCreateCategory}
-      />
+        <CategoryAndLabels
+          pickers={pickers}
+          categoryName={categoryName}
+          onCategory={setCategoryName}
+          labelNames={labelNames}
+          onLabels={setLabelNames}
+        />
       </Card>
 
       <View style={styles.scopeGrid}>
         <View style={styles.flex}>
-          <ScopeButton scope="mine" suggested={false} onPress={() => onCommit('mine', categoryId)} />
+          <ScopeButton scope="mine" suggested={false} onPress={() => onCommit('mine', categoryId, labelIds)} />
         </View>
         <View style={styles.flex}>
-          <ScopeButton scope="ours" suggested={false} onPress={() => onCommit('ours', categoryId)} />
+          <ScopeButton scope="ours" suggested={false} onPress={() => onCommit('ours', categoryId, labelIds)} />
         </View>
       </View>
       <View style={styles.footerRow}>
@@ -307,7 +333,7 @@ function NeedsYouCard({
           <Text style={[styles.link, !canUndo && styles.disabled]}>← Undo</Text>
         </Pressable>
         <Text style={[styles.caption, styles.flex, styles.center]}>Mine stays on this phone · Ours is shared</Text>
-        <Pressable onPress={() => onCommit('ignore', null)} style={styles.textButton} accessibilityRole="button">
+        <Pressable onPress={() => onCommit('ignore', null, [])} style={styles.textButton} accessibilityRole="button">
           <Text style={styles.link}>Ignore</Text>
         </Pressable>
       </View>
@@ -315,16 +341,73 @@ function NeedsYouCard({
   );
 }
 
-function CategoryChips({
-  categories,
-  selected,
-  onSelect,
-  onCreate,
+function labelIdsFor(labels: Category[], names: ReadonlySet<string>): number[] {
+  return labels.filter((l) => names.has(l.name)).map((l) => l.id);
+}
+
+/** Category (pick one) and labels (pick any), each with a "+ New" chip. */
+function CategoryAndLabels({
+  pickers,
+  categoryName,
+  onCategory,
+  labelNames,
+  onLabels,
 }: {
-  categories: Category[];
-  selected: string | null;
-  onSelect: (name: string) => void;
-  onCreate: CreateCategory;
+  pickers: Pickers;
+  categoryName: string | null;
+  onCategory: (name: string) => void;
+  labelNames: ReadonlySet<string>;
+  onLabels: (names: Set<string>) => void;
+}) {
+  function toggleLabel(name: string) {
+    const next = new Set(labelNames);
+    if (next.has(name)) next.delete(name);
+    else next.add(name);
+    onLabels(next);
+  }
+
+  return (
+    <View>
+      <Text style={styles.label}>Category</Text>
+      <NameChips
+        items={pickers.categories}
+        isSelected={(name) => name === categoryName}
+        onPress={onCategory}
+        onCreate={pickers.createCategory}
+        placeholder="New category, e.g. Kids"
+        addLabel="Add category"
+      />
+      <Text style={styles.label}>Labels (optional, pick any)</Text>
+      <NameChips
+        items={pickers.labels}
+        isSelected={(name) => labelNames.has(name)}
+        onPress={toggleLabel}
+        onCreated={(name) => onLabels(new Set(labelNames).add(name))}
+        onCreate={pickers.createLabel}
+        placeholder="New label, e.g. Goa trip"
+        addLabel="Add label"
+      />
+    </View>
+  );
+}
+
+function NameChips({
+  items,
+  isSelected,
+  onPress,
+  onCreated = onPress,
+  onCreate,
+  placeholder,
+  addLabel,
+}: {
+  items: Category[];
+  isSelected: (name: string) => boolean;
+  onPress: (name: string) => void;
+  /** Called with the new item's name; defaults to onPress (selects it). */
+  onCreated?: (name: string) => void;
+  onCreate: CreateItem;
+  placeholder: string;
+  addLabel: string;
 }) {
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
@@ -336,7 +419,7 @@ function CategoryChips({
       setError(result.error);
       return;
     }
-    onSelect(result.category.name);
+    onCreated(result.item.name);
     setAdding(false);
     setDraft('');
     setError(null);
@@ -351,8 +434,8 @@ function CategoryChips({
   return (
     <View>
       <View style={styles.chips}>
-        {categories.map((c) => (
-          <Chip key={c.id} label={c.name} selected={c.name === selected} onPress={() => onSelect(c.name)} />
+        {items.map((c) => (
+          <Chip key={c.id} label={c.name} selected={isSelected(c.name)} onPress={() => onPress(c.name)} />
         ))}
         {!adding ? <Chip label="+ New" selected={false} onPress={() => setAdding(true)} /> : null}
       </View>
@@ -365,14 +448,14 @@ function CategoryChips({
               setError(null);
             }}
             onSubmitEditing={save}
-            placeholder="New category, e.g. Kids"
+            placeholder={placeholder}
             placeholderTextColor={colors.inkMuted}
             autoFocus
             autoCapitalize="sentences"
             returnKeyType="done"
             maxLength={40}
             style={styles.input}
-            accessibilityLabel="New category name"
+            accessibilityLabel={placeholder}
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.newCategoryActions}>
@@ -380,7 +463,7 @@ function CategoryChips({
               <Text style={styles.link}>Cancel</Text>
             </Pressable>
             <Pressable onPress={save} style={styles.textButton} accessibilityRole="button">
-              <Text style={styles.link}>Add category</Text>
+              <Text style={styles.link}>{addLabel}</Text>
             </Pressable>
           </View>
         </View>

@@ -1,4 +1,4 @@
-import { integer, sqliteTable, text } from 'drizzle-orm/sqlite-core';
+import { integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
 // Local SQLite schema. Money is always integer paise.
 // Source: docs/product/mvp-spec.md §6 + docs/design/navigation.md
@@ -64,3 +64,23 @@ export const transactions = sqliteTable('transactions', {
   dedupeHash: text('dedupe_hash').notNull().unique(),
   reviewedAt: text('reviewed_at'),
 });
+
+// Free labels the person types on Review ("Goa trip", "Diwali"), any number
+// per spend. Unlike scope (Mine/Ours) they don't decide what syncs.
+export const labels = sqliteTable('labels', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull().unique(),
+});
+
+export const transactionLabels = sqliteTable(
+  'transaction_labels',
+  {
+    transactionId: integer('transaction_id')
+      .notNull()
+      .references(() => transactions.id, { onDelete: 'cascade' }),
+    labelId: integer('label_id')
+      .notNull()
+      .references(() => labels.id, { onDelete: 'cascade' }),
+  },
+  (t) => [primaryKey({ columns: [t.transactionId, t.labelId] })]
+);

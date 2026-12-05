@@ -82,3 +82,9 @@ Owner asked to see date, vendor and more on Review cards, and a warning when tho
 
 Verification: `npm test` 73/73 and `npm run test:ist` green on Node 22.13.1 (`.nvmrc`; the system Node 18 fails the two PDF tests because pdf.js needs `Promise.withResolvers`), typecheck and lint clean. Not yet checked on a phone.
 Still open in M3: classifier, merchant memory (Pre-filled section, rule writes), fund select, loans.
+
+## Custom categories and free labels from Review (5 Dec 2026)
+
+- "+ New" chip on category lists creates a category on the spot (`checkNewCategory`, `addCategory`).
+- Free labels (e.g. "Goa trip"): `labels` + `transaction_labels` tables, migration `0001_labels`, multi-select chips with "+ New" on Needs-you cards and the batch; saved with the commit, cleared by Undo.
+Verification: `npm test` 77/77 on Node 22.13.1, typecheck and lint clean. Not yet checked on a phone. Still open: showing/filtering labels on the Spending screen.
