@@ -1,10 +1,18 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { X } from 'lucide-react-native';
 
 import { Button, Card, Chip, MoneyText, Row, Screen, ScopeButton } from '../../src/components';
-import { commitReview, countReviewed, listCategories, listUnreviewed, undoReview } from '../../src/db/review';
+import {
+  addCategory,
+  commitReview,
+  countReviewed,
+  listCategories,
+  listUnreviewed,
+  undoReview,
+} from '../../src/db/review';
+import { checkNewCategory } from '../../src/domain/categories';
 import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
 import { formatShortDate, splitReviewQueue, sumPaise, type ReviewRow } from '../../src/domain/review';
@@ -12,6 +20,8 @@ import { colors, radius, size, space, type as typeTokens } from '../../src/theme
 
 type Scope = 'mine' | 'ours' | 'ignore';
 type Category = { id: number; name: string };
+/** Returns an error message, or null once the category exists and is selected. */
+type CreateCategory = (input: string) => { category: Category } | { error: string };
 interface Committed {
   ids: number[];
   // Set for a batch tag, so the banner can say what happened.
@@ -51,6 +61,15 @@ export default function ReviewScreen() {
     reload();
   }
 
+  const createCategory: CreateCategory = (input) => {
+    const check = checkNewCategory(input, categories);
+    if (!check.ok) return { error: check.error };
+    const category =
+      check.existingId !== null ? { id: check.existingId, name: check.name } : addCategory(check.name);
+    setCategories(listCategories());
+    return { category };
+  };
+
   const lastBatch = history[history.length - 1]?.batchLabel;
   const tally = { mine: 0, ours: 0, ignore: 0 };
   for (const h of history) tally[h.scope] += h.ids.length;
@@ -79,6 +98,7 @@ export default function ReviewScreen() {
         <SmallBatch
           rows={small}
           categories={categories}
+          onCreateCategory={createCategory}
           onTag={(scope, category) =>
             commit(
               small.map((r) => r.id),
@@ -97,6 +117,7 @@ export default function ReviewScreen() {
           row={needsYou[0]}
           remaining={needsYou.length - 1}
           categories={categories}
+          onCreateCategory={createCategory}
           canUndo={history.length > 0}
           onCommit={(scope, categoryId) => commit([needsYou[0].id], scope, categoryId)}
           onUndo={undo}
@@ -126,11 +147,13 @@ export default function ReviewScreen() {
 function SmallBatch({
   rows,
   categories,
+  onCreateCategory,
   onTag,
   onPullOut,
 }: {
   rows: ReviewRow[];
   categories: Category[];
+  onCreateCategory: CreateCategory;
   onTag: (scope: 'mine' | 'ours', category: Category) => void;
   onPullOut: (id: number) => void;
 }) {
@@ -155,7 +178,12 @@ function SmallBatch({
         </View>
       </View>
 
-      <CategoryChips categories={categories} selected={categoryName} onSelect={setCategoryName} />
+      <CategoryChips
+        categories={categories}
+        selected={categoryName}
+        onSelect={setCategoryName}
+        onCreate={onCreateCategory}
+      />
 
       {category ? <Button label={`Tag all ${rows.length}`} onPress={() => onTag(scope, category)} /> : null}
       <Button variant="link" label={open ? 'Hide them' : 'Look through them'} onPress={() => setOpen(!open)} />
@@ -197,6 +225,7 @@ function NeedsYouCard({
   row,
   remaining,
   categories,
+  onCreateCategory,
   canUndo,
   onCommit,
   onUndo,
@@ -204,6 +233,7 @@ function NeedsYouCard({
   row: ReviewRow;
   remaining: number;
   categories: Category[];
+  onCreateCategory: CreateCategory;
   canUndo: boolean;
   onCommit: (scope: Scope, categoryId: number | null) => void;
   onUndo: () => void;
@@ -250,7 +280,12 @@ function NeedsYouCard({
         ) : null}
 
         <Text style={styles.label}>Category</Text>
-        <CategoryChips categories={categories} selected={categoryName} onSelect={setCategoryName} />
+        <CategoryChips
+        categories={categories}
+        selected={categoryName}
+        onSelect={setCategoryName}
+        onCreate={onCreateCategory}
+      />
       </Card>
 
       <View style={styles.scopeGrid}>
@@ -284,16 +319,72 @@ function CategoryChips({
   categories,
   selected,
   onSelect,
+  onCreate,
 }: {
   categories: Category[];
   selected: string | null;
   onSelect: (name: string) => void;
+  onCreate: CreateCategory;
 }) {
+  const [adding, setAdding] = useState(false);
+  const [draft, setDraft] = useState('');
+  const [error, setError] = useState<string | null>(null);
+
+  function save() {
+    const result = onCreate(draft);
+    if ('error' in result) {
+      setError(result.error);
+      return;
+    }
+    onSelect(result.category.name);
+    setAdding(false);
+    setDraft('');
+    setError(null);
+  }
+
+  function cancel() {
+    setAdding(false);
+    setDraft('');
+    setError(null);
+  }
+
   return (
-    <View style={styles.chips}>
-      {categories.map((c) => (
-        <Chip key={c.id} label={c.name} selected={c.name === selected} onPress={() => onSelect(c.name)} />
-      ))}
+    <View>
+      <View style={styles.chips}>
+        {categories.map((c) => (
+          <Chip key={c.id} label={c.name} selected={c.name === selected} onPress={() => onSelect(c.name)} />
+        ))}
+        {!adding ? <Chip label="+ New" selected={false} onPress={() => setAdding(true)} /> : null}
+      </View>
+      {adding ? (
+        <View style={styles.newCategory}>
+          <TextInput
+            value={draft}
+            onChangeText={(text) => {
+              setDraft(text);
+              setError(null);
+            }}
+            onSubmitEditing={save}
+            placeholder="New category, e.g. Kids"
+            placeholderTextColor={colors.inkMuted}
+            autoFocus
+            autoCapitalize="sentences"
+            returnKeyType="done"
+            maxLength={40}
+            style={styles.input}
+            accessibilityLabel="New category name"
+          />
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+          <View style={styles.newCategoryActions}>
+            <Pressable onPress={cancel} style={styles.textButton} accessibilityRole="button">
+              <Text style={styles.link}>Cancel</Text>
+            </Pressable>
+            <Pressable onPress={save} style={styles.textButton} accessibilityRole="button">
+              <Text style={styles.link}>Add category</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -327,5 +418,18 @@ const styles = StyleSheet.create({
   textButton: { minHeight: size.touch, minWidth: size.touch, justifyContent: 'center', paddingHorizontal: space.xs },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
   rowAmount: { ...typeTokens.bodyStrong, color: colors.ink },
+  newCategory: { gap: space.s, marginBottom: space.s },
+  newCategoryActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: space.l },
+  input: {
+    ...typeTokens.body,
+    minHeight: size.input,
+    borderWidth: 1,
+    borderColor: colors.borderStrong,
+    borderRadius: radius.control,
+    paddingHorizontal: space.m,
+    backgroundColor: colors.surface,
+    color: colors.ink,
+  },
+  error: { ...typeTokens.small, color: colors.mine },
   iconButton: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
 });

@@ -43,6 +43,15 @@ export function listCategories(): { id: number; name: string }[] {
   return getDb().select().from(categories).orderBy(categories.id).all();
 }
 
+/** Adds a category the person typed (already checked by checkNewCategory). */
+export function addCategory(name: string): { id: number; name: string } {
+  const db = getDb();
+  db.insert(categories).values({ name }).onConflictDoNothing().run();
+  const row = db.select().from(categories).where(eq(categories.name, name)).get();
+  if (!row) throw new Error(`Couldn't save the category "${name}".`);
+  return row;
+}
+
 /** Tags rows. A missing category commits as "Other" (screens.md §4: never block). */
 export function commitReview(ids: number[], scope: 'mine' | 'ours' | 'ignore', categoryId: number | null): void {
   if (ids.length === 0) return;
