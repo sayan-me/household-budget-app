@@ -60,3 +60,39 @@ export function formatShortDate(iso: string): string {
 export function sumPaise(rows: { amountPaise: number }[]): number {
   return rows.reduce((total, row) => total + row.amountPaise, 0);
 }
+
+const SCOPE_WORD = { mine: 'Mine', ours: 'Ours' } as const;
+
+/**
+ * The line shown in the action bar right after a tap, so the person can see
+ * what was saved (owner feedback: "no feedback when I click Mine/Ours").
+ */
+export function confirmationText(
+  what: { payee: string } | { count: number },
+  scope: 'mine' | 'ours' | 'ignore',
+  categoryName: string | null
+): string {
+  if ('count' in what) {
+    return scope === 'ignore'
+      ? `✓ ${what.count} ignored`
+      : `✓ ${what.count} tagged as ${SCOPE_WORD[scope]} · ${categoryName ?? 'Other'}`;
+  }
+  if (scope === 'ignore') return `✓ ${what.payee} ignored`;
+  return `✓ ${what.payee} → ${SCOPE_WORD[scope]} · ${categoryName ?? 'Other'}`;
+}
+
+export const NO_CATEGORY_WARNING = 'No category picked. Pick one, or tap again to save it as Other.';
+
+/**
+ * Should this Mine/Ours tap warn instead of saving? Only when no category is
+ * picked and the person hasn't already been warned for this same choice:
+ * the second tap saves as "Other", so review is never blocked (screens.md §4).
+ */
+export function shouldWarnNoCategory(
+  scope: 'mine' | 'ours' | 'ignore',
+  categoryName: string | null,
+  alreadyWarnedFor: 'mine' | 'ours' | null
+): boolean {
+  if (scope === 'ignore' || categoryName) return false;
+  return alreadyWarnedFor !== scope;
+}

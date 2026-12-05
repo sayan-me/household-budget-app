@@ -6,6 +6,7 @@ import { fireEvent, render, within } from '@testing-library/react-native';
 import { ScrollView } from 'react-native';
 
 import ReviewScreen from '../app/(tabs)/review';
+import { NO_CATEGORY_WARNING } from '../src/domain/review';
 
 // ---- fakes ---------------------------------------------------------------
 
@@ -88,6 +89,14 @@ beforeEach(() => {
   ];
 });
 
+/** Taps Ours; if the no-category warning shows, taps again (which saves as Other). */
+async function tagOurs(view: Awaited<ReturnType<typeof render>>) {
+  await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+  if (view.queryByText(NO_CATEGORY_WARNING)) {
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+  }
+}
+
 const scrollArea = (view: Awaited<ReturnType<typeof render>>) => view.getByTestId('screen-scroll');
 
 // ---- tests ---------------------------------------------------------------
@@ -100,7 +109,7 @@ describe('Review screen', () => {
     expect(view.getByText('₹395')).toBeTruthy();
     expect(view.getByText('Wed 2 Sep · HDFC savings · UPI')).toBeTruthy();
 
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
     expect(view.getByText('Ramesh Kumar')).toBeTruthy();
     expect(view.getByText('Your note: “School van”')).toBeTruthy();
   });
@@ -116,8 +125,8 @@ describe('Review screen', () => {
     // Regression: batch-first hid every payee and date until 222 rows were tagged.
     const view = await render(<ReviewScreen />);
     expect(view.queryByText(/small payments under ₹200/)).toBeNull();
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    await tagOurs(view);
+    await tagOurs(view);
     expect(view.getByText(/6 small payments under ₹200/)).toBeTruthy();
   });
 
@@ -132,15 +141,15 @@ describe('Review screen', () => {
       expect(within(scrollArea(view)).queryByText('Mine stays on this phone · Ours is shared')).toBeNull();
     };
     check(); // single card
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
+    await tagOurs(view);
     check(); // batch
   });
 
   it('the batch lists its first 5 payments with details and can show all', async () => {
     const view = await render(<ReviewScreen />);
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
+    await tagOurs(view);
     expect(view.getByText('Tea Stall 1')).toBeTruthy();
     expect(view.getByText('Tea Stall 5')).toBeTruthy();
     expect(view.queryByText('Tea Stall 6')).toBeNull();
@@ -151,11 +160,11 @@ describe('Review screen', () => {
 
   it('one tap on Mine tags the whole batch with the chosen category', async () => {
     const view = await render(<ReviewScreen />);
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
+    await tagOurs(view);
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
     expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'mine', 2, []);
-    expect(view.getByText('✓ 6 tagged as Mine · Daily spends')).toBeTruthy();
+    expect(view.getByTestId('review-notice')).toHaveTextContent('✓ 6 tagged as Mine · Daily spends');
   });
 
   it('Ignore and Undo work on single cards', async () => {
@@ -177,7 +186,7 @@ describe('Review screen', () => {
     expect(view.getByRole('button', { name: 'Kids school' }).props.accessibilityState).toMatchObject({
       selected: true,
     });
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
     expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 104, []);
   });
 
@@ -204,14 +213,14 @@ describe('Review screen', () => {
     await fireEvent.changeText(view.getByLabelText('New label, e.g. Goa trip'), 'Goa trip');
     await fireEvent.press(view.getByText('Add label'));
     expect(db.addLabel).toHaveBeenCalledWith('Goa trip');
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
     expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [200]);
   });
 
   it('category and labels reset for the next card', async () => {
     const view = await render(<ReviewScreen />);
     await fireEvent.press(view.getByRole('button', { name: 'Eating out' }));
-    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await tagOurs(view);
     expect(view.getByRole('button', { name: 'Eating out' }).props.accessibilityState).toMatchObject({
       selected: false,
     });
@@ -226,7 +235,7 @@ describe('Review screen', () => {
     try {
       const view = await render(<ReviewScreen />);
       scrollTo.mockClear();
-      await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+      await tagOurs(view);
       expect(view.getByText('Ramesh Kumar')).toBeTruthy();
       expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
       scrollTo.mockClear();
@@ -235,6 +244,50 @@ describe('Review screen', () => {
     } finally {
       delete proto.scrollTo;
     }
+  });
+
+  it('confirms every tap in the action bar: payee, Mine/Ours and category', async () => {
+    // Regression: tapping Mine/Ours gave no feedback.
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Eating out' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(view.getByTestId('review-notice')).toHaveTextContent('✓ Green Leaf Cafe → Mine · Eating out');
+    expect(within(scrollArea(view)).queryByTestId('review-notice')).toBeNull(); // in the fixed bar
+    await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
+    expect(view.getByTestId('review-notice')).toHaveTextContent('✓ Ramesh Kumar ignored');
+    await fireEvent.press(view.getByRole('button', { name: '← Undo' }));
+    expect(view.getByTestId('review-notice')).toHaveTextContent('↩ Undone');
+  });
+
+  it('warns when no category is picked, and a second tap saves it as Other', async () => {
+    // Regression: spends were saved with no category and no warning.
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(db.commitReview).not.toHaveBeenCalled();
+    expect(view.getByTestId('review-notice')).toHaveTextContent(NO_CATEGORY_WARNING);
+    expect(view.getByText('Green Leaf Cafe')).toBeTruthy(); // still on the same card
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', null, []);
+    expect(view.getByTestId('review-notice')).toHaveTextContent('✓ Green Leaf Cafe → Mine · Other');
+  });
+
+  it('picking a category after the warning clears it and saves with that category', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
+    expect(view.queryByText(NO_CATEGORY_WARNING)).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, []);
+  });
+
+  it('the batch never warns: it always has a category', async () => {
+    const view = await render(<ReviewScreen />);
+    await tagOurs(view);
+    await tagOurs(view);
+    db.commitReview.mockClear();
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(db.commitReview).toHaveBeenCalledTimes(1);
+    expect(view.getByTestId('review-notice')).toHaveTextContent('✓ 6 tagged as Ours · Daily spends');
   });
 
   it('empty state points to Import', async () => {

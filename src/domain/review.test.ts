@@ -1,4 +1,12 @@
-import { formatShortDate, reviewStep, splitReviewQueue, sumPaise, type ReviewRow } from './review';
+import {
+  confirmationText,
+  formatShortDate,
+  reviewStep,
+  shouldWarnNoCategory,
+  splitReviewQueue,
+  sumPaise,
+  type ReviewRow,
+} from './review';
 
 const row = (id: number, amountPaise: number): ReviewRow => ({
   id,
@@ -45,5 +53,34 @@ describe('reviewStep (regression: batch-first hid every payee and date)', () => 
   });
   it('done when nothing is left', () => {
     expect(reviewStep(0, 0)).toBe('done');
+  });
+});
+
+describe('confirmationText (regression: no feedback after tapping Mine/Ours)', () => {
+  it('names the payee, scope and category', () => {
+    expect(confirmationText({ payee: 'Green Leaf Cafe' }, 'mine', 'Eating out')).toBe(
+      '✓ Green Leaf Cafe → Mine · Eating out'
+    );
+    expect(confirmationText({ payee: 'Green Leaf Cafe' }, 'ours', null)).toBe('✓ Green Leaf Cafe → Ours · Other');
+    expect(confirmationText({ payee: 'Green Leaf Cafe' }, 'ignore', null)).toBe('✓ Green Leaf Cafe ignored');
+  });
+  it('batch wording', () => {
+    expect(confirmationText({ count: 222 }, 'ours', 'Daily spends')).toBe('✓ 222 tagged as Ours · Daily spends');
+  });
+});
+
+describe('shouldWarnNoCategory (regression: spends saved with no category, silently)', () => {
+  it('warns on the first Mine/Ours tap without a category', () => {
+    expect(shouldWarnNoCategory('mine', null, null)).toBe(true);
+  });
+  it('a second tap on the same choice saves (as Other): never blocks', () => {
+    expect(shouldWarnNoCategory('mine', null, 'mine')).toBe(false);
+  });
+  it('switching to the other choice warns again', () => {
+    expect(shouldWarnNoCategory('ours', null, 'mine')).toBe(true);
+  });
+  it('no warning with a category, or for Ignore', () => {
+    expect(shouldWarnNoCategory('ours', 'Fuel', null)).toBe(false);
+    expect(shouldWarnNoCategory('ignore', null, null)).toBe(false);
   });
 });

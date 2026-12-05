@@ -17,7 +17,16 @@ import {
 import { checkNewCategory, checkNewLabel } from '../../src/domain/categories';
 import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
-import { formatShortDate, reviewStep, splitReviewQueue, sumPaise, type ReviewRow } from '../../src/domain/review';
+import {
+  confirmationText,
+  formatShortDate,
+  NO_CATEGORY_WARNING,
+  reviewStep,
+  shouldWarnNoCategory,
+  splitReviewQueue,
+  sumPaise,
+  type ReviewRow,
+} from '../../src/domain/review';
 import { colors, radius, size, space, type as typeTokens } from '../../src/theme/tokens';
 
 type Scope = 'mine' | 'ours' | 'ignore';
@@ -33,10 +42,10 @@ interface Pickers {
 }
 interface Committed {
   ids: number[];
-  // Set for a batch tag, so the banner can say what happened.
-  batchLabel?: string;
   scope: Scope;
 }
+/** One line in the action bar: what was just saved, or a warning. */
+type Notice = { tone: 'good' | 'warn'; text: string } | null;
 
 export default function ReviewScreen() {
   const [rows, setRows] = useState<ReviewRow[]>([]);
@@ -48,6 +57,8 @@ export default function ReviewScreen() {
   // Choices for the item on screen. Reset whenever that item changes.
   const [categoryName, setCategoryName] = useState<string | null>(null);
   const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
+  const [notice, setNotice] = useState<Notice>(null);
+  const [warnedFor, setWarnedFor] = useState<'mine' | 'ours' | null>(null);
 
   const reload = useCallback(() => {
     setRows(listUnreviewed());
@@ -75,25 +86,38 @@ export default function ReviewScreen() {
     setShownKey(itemKey);
     setCategoryName(itemKey === 'batch' ? 'Daily spends' : null);
     setLabelNames(new Set());
+    setWarnedFor(null);
   }
 
-  function commit(ids: number[], scope: Scope, batchLabel?: string) {
+  function pickCategory(name: string) {
+    setCategoryName(name);
+    setWarnedFor(null);
+    if (notice?.tone === 'warn') setNotice(null);
+  }
+
+  function commit(ids: number[], scope: Scope, message: string) {
     const categoryId = categories.find((c) => c.name === categoryName)?.id ?? null;
     commitReview(ids, scope, categoryId, scope === 'ignore' ? [] : labelIdsFor(labels, labelNames));
-    setHistory((h) => [...h, { ids, batchLabel, scope }]);
+    setHistory((h) => [...h, { ids, scope }]);
+    setNotice({ tone: 'good', text: message });
     reload();
   }
 
   function act(scope: Scope) {
     if (step === 'batch') {
-      const name = categoryName ?? 'Other';
       commit(
         small.map((r) => r.id),
         scope,
-        `✓ ${small.length} tagged as ${scope === 'mine' ? 'Mine' : 'Ours'} · ${name}`
+        confirmationText({ count: small.length }, scope, categoryName)
       );
     } else if (current) {
-      commit([current.id], scope);
+      if (shouldWarnNoCategory(scope, categoryName, warnedFor)) {
+        setWarnedFor(scope as 'mine' | 'ours');
+        setNotice({ tone: 'warn', text: NO_CATEGORY_WARNING });
+        return;
+      }
+      const payee = parseNarration(current.description).payee;
+      commit([current.id], scope, confirmationText({ payee }, scope, scope === 'ignore' ? null : categoryName));
     }
   }
 
@@ -102,6 +126,7 @@ export default function ReviewScreen() {
     if (!last) return;
     undoReview(last.ids);
     setHistory((h) => h.slice(0, -1));
+    setNotice({ tone: 'good', text: '↩ Undone' });
     reload();
   }
 
@@ -124,7 +149,6 @@ export default function ReviewScreen() {
     },
   };
 
-  const lastBatch = history[history.length - 1]?.batchLabel;
   const tally = { mine: 0, ours: 0, ignore: 0 };
   for (const h of history) tally[h.scope] += h.ids.length;
 
@@ -143,7 +167,7 @@ export default function ReviewScreen() {
     <CategoryAndLabels
       pickers={pickers}
       categoryName={categoryName}
-      onCategory={setCategoryName}
+      onCategory={pickCategory}
       labelNames={labelNames}
       onLabels={setLabelNames}
     />
@@ -159,6 +183,7 @@ export default function ReviewScreen() {
         step === 'done' ? undefined : (
           <ActionBar
             prompt={step === 'batch' ? `Tag all ${small.length} small payments as` : null}
+            notice={notice}
             suggested={step === 'batch' ? 'ours' : null}
             canUndo={history.length > 0}
             onScope={act}
@@ -170,12 +195,6 @@ export default function ReviewScreen() {
         )
       }
     >
-      {lastBatch ? (
-        <Card variant="good">
-          <Text style={styles.body}>{lastBatch}</Text>
-        </Card>
-      ) : null}
-
       {step === 'batch' ? (
         <SmallBatch rows={small} onPullOut={(id) => setPulledOut((s) => new Set(s).add(id))}>
           {choices}
@@ -190,6 +209,11 @@ export default function ReviewScreen() {
 
       {step === 'done' ? (
         <Card>
+          {notice ? (
+            <Text style={styles.muted} testID="review-notice" accessibilityLiveRegion="polite">
+              {notice.text}
+            </Text>
+          ) : null}
           <Text style={styles.cardTitle}>All caught up</Text>
           <Text style={styles.muted}>
             {tally.ours} Ours · {tally.mine} Mine · {tally.ignore} ignored
@@ -212,6 +236,7 @@ export default function ReviewScreen() {
 
 function ActionBar({
   prompt,
+  notice,
   suggested,
   canUndo,
   onScope,
@@ -219,6 +244,7 @@ function ActionBar({
   right,
 }: {
   prompt: string | null;
+  notice: Notice;
   suggested: 'mine' | 'ours' | null;
   canUndo: boolean;
   onScope: (scope: Scope) => void;
@@ -227,6 +253,19 @@ function ActionBar({
 }) {
   return (
     <View style={styles.actionBar}>
+      {notice ? (
+        // A live region, so screen readers announce what was saved.
+        <View
+          style={[styles.notice, notice.tone === 'warn' ? styles.noticeWarn : styles.noticeGood]}
+          accessibilityLiveRegion="polite"
+          accessibilityRole={notice.tone === 'warn' ? 'alert' : 'text'}
+          testID="review-notice"
+        >
+          <Text style={[styles.small, notice.tone === 'warn' ? styles.noticeWarnText : styles.noticeGoodText]}>
+            {notice.text}
+          </Text>
+        </View>
+      ) : null}
       {prompt ? <Text style={[styles.caption, styles.center]}>{prompt}</Text> : null}
       <View style={styles.scopeGrid}>
         <View style={styles.flex}>
@@ -534,6 +573,11 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginVertical: space.s },
   scopeGrid: { flexDirection: 'row', gap: space.m },
   actionBar: { gap: space.s },
+  notice: { borderRadius: radius.small, borderWidth: 1, paddingVertical: space.s, paddingHorizontal: space.m },
+  noticeGood: { backgroundColor: colors.goodTint, borderColor: colors.goodBorder },
+  noticeWarn: { backgroundColor: colors.warnTint, borderColor: colors.warnBorder },
+  noticeGoodText: { color: colors.goodInk },
+  noticeWarnText: { color: colors.warnInk },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   textButton: { minHeight: size.touch, minWidth: size.touch, justifyContent: 'center', paddingHorizontal: space.xs },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },
