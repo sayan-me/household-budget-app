@@ -20,12 +20,9 @@ const CITIES = [
   'KOCHI',
 ];
 
-export function merchantKey(description: string): string {
-  const upi = description.match(/^UPI-([^-]+)-([^-]+)-/i);
-  if (upi) {
-    return upi[2].trim().toLowerCase();
-  }
-
+// Card-style description cleanup shared with narration.ts: drops Ref#
+// numbers, long digit runs and a trailing known city (glued or separated).
+export function stripRefsAndCity(description: string): string {
   let text = description.trim();
 
   // Drop reference numbers and long digit runs.
@@ -40,8 +37,16 @@ export function merchantKey(description: string): string {
       break;
     }
   }
+  return text.trim();
+}
 
-  return text
+export function merchantKey(description: string): string {
+  const upi = description.match(/^UPI-([^-]+)-([^-]+)-/i);
+  if (upi) {
+    return upi[2].trim().toLowerCase();
+  }
+
+  return stripRefsAndCity(description)
     .replace(/[^a-zA-Z0-9@.\s]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()

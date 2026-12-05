@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 
 import { Banner, Button, Card, Screen } from '../../../src/components';
 import { continueWithMapping } from '../../../src/import/flow';
-import { isMappingValid, cellToString } from '../../../src/import/table';
+import { cellToString, mappingProblems } from '../../../src/import/table';
 import { applyMapping } from '../../../src/import/importStatement';
 import type { ColumnRole } from '../../../src/import/types';
 import { useImportStore } from '../../../src/store/importStore';
@@ -38,7 +38,8 @@ export default function MapScreen() {
     );
   }
 
-  const valid = isMappingValid(mapping);
+  const problems = mappingProblems(mapping, parsed.table.rows.slice(0, 20));
+  const valid = problems.blocking.length === 0;
   const previewRows = valid ? applyMapping(parsed, mapping, pending.accountId) : [];
   const spends = previewRows.filter((r) => r.direction === 'debit').length;
   const credits = previewRows.filter((r) => r.direction === 'credit').length;
@@ -125,11 +126,20 @@ export default function MapScreen() {
         </Card>
       </ScrollView>
 
-      <Text style={[styles.validation, { color: valid ? colors.good : colors.mine }]}>
-        {valid
-          ? `✓ Looks right: ${spends} spends and ${credits} credits in the preview.`
-          : 'We need a Date, an Amount and a Dr / Cr column (or separate Debit and Credit columns).'}
-      </Text>
+      {valid ? (
+        <Text style={[styles.validation, { color: colors.good }]}>
+          ✓ Looks right: {spends} spends and {credits} credits in the preview.
+        </Text>
+      ) : (
+        problems.blocking.map((message) => (
+          <Text key={message} style={[styles.validation, { color: colors.mine }]}>
+            {message}
+          </Text>
+        ))
+      )}
+      {problems.warnings.map((message) => (
+        <Banner key={message} tone="warn" body={message} />
+      ))}
 
       <Button
         label={busy ? 'Importing…' : `Import ${parsed.table.rows.length} rows`}

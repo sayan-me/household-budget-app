@@ -115,6 +115,67 @@ export function isMappingValid(mapping: ColumnMapping): boolean {
   return hasDate && hasDescription && (hasAmount || hasDebitCredit);
 }
 
+export interface MappingProblems {
+  /** Missing columns: import stays disabled until these are fixed. */
+  blocking: string[];
+  /** Looks wrong but could be right: shown, import still allowed. */
+  warnings: string[];
+}
+
+const ROLE_NAMES: Partial<Record<ColumnRole, string>> = {
+  date: 'Date',
+  description: 'Description',
+  amount: 'Amount',
+  debit: 'Debit',
+  credit: 'Credit',
+  drcr: 'Dr / Cr',
+};
+
+/**
+ * Says, in plain words, what's wrong with a column mapping. Review needs the
+ * date and the description (who was paid) to decide Mine or Ours, so a
+ * missing one is called out by name instead of one generic line.
+ */
+export function mappingProblems(mapping: ColumnMapping, sampleRows: Row[] = []): MappingProblems {
+  const blocking: string[] = [];
+  const warnings: string[] = [];
+
+  if (!mapping.includes('date')) {
+    blocking.push('Pick the Date column. Each spend needs its date.');
+  }
+  if (!mapping.includes('description')) {
+    blocking.push(
+      'Pick the Description column (often called Narration or Details). Without it you won’t see who was paid when you sort Mine and Ours.'
+    );
+  }
+  const hasAmount = mapping.includes('amount') && mapping.includes('drcr');
+  const hasDebitCredit = mapping.includes('debit') && mapping.includes('credit');
+  if (!hasAmount && !hasDebitCredit) {
+    blocking.push('Pick an Amount and a Dr / Cr column, or separate Debit and Credit columns.');
+  }
+
+  for (const [role, name] of Object.entries(ROLE_NAMES)) {
+    const count = mapping.filter((r) => r === role).length;
+    if (count > 1) warnings.push(`${name} is picked for ${count} columns. Keep it on one.`);
+  }
+
+  const descIndex = mapping.indexOf('description');
+  if (descIndex >= 0 && sampleRows.length > 0) {
+    const cells = sampleRows.map((row) => cellToString(row[descIndex]).trim());
+    const empty = cells.filter((c) => c === '').length;
+    const numeric = cells.filter((c) => c !== '' && !/[a-z]{2}/i.test(c)).length;
+    if (empty === cells.length) {
+      warnings.push('The Description column is empty in the preview. Pick the column with payee names.');
+    } else if (numeric * 2 >= cells.length) {
+      warnings.push(
+        'The Description column looks like numbers, not names. Pick the column with payee names (often called Narration).'
+      );
+    }
+  }
+
+  return { blocking, warnings };
+}
+
 function isAsteriskRow(row: Row): boolean {
   return row.every((cell) => {
     const s = String(cell ?? '').trim();

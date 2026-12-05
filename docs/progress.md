@@ -71,3 +71,14 @@ Next: M3 · Classify and review.
 ## Fix: "Couldn't open the local database" on iPhone (5 Dec 2026)
 
 Phones that ran a build before the drizzle-kit switch already had the tables but no `__drizzle_migrations` rows, so migration 0000 re-ran and SQLite refused `CREATE TABLE accounts`. `adoptLegacySchema` now records 0000 as applied on such databases before `useMigrations` runs (5 unit tests). The error screen shows the underlying SQLite message. `DEFAULT false` was not the cause: expo-sqlite bundles SQLite 3.53.3. Verification: `npm test` 40/40, typecheck and lint clean. Still needs an on-device check on the phone that hit it.
+
+## Review cards with real details + clearer column mapping (5 Dec 2026)
+
+Owner asked to see date, vendor and more on Review cards, and a warning when those columns aren't mapped.
+- `src/domain/narration.ts` (+ tests): payee, UPI note and channel from HDFC narrations (UPI incl. masked and dashed payees, ACH, SI, NEFT/RTGS/IMPS, FT, POS, card bill, RD, ATM, reversal, card-PDF city stripping).
+- `src/domain/review.ts` (+ tests) and `src/db/review.ts`: queue split (₹200 batch / Needs you), short dates, commit/undo.
+- `app/(tabs)/review.tsx`: placeholder replaced with the real screen (batch with list + ✕, Needs-you card with date · account · channel, note, hint, Show bank text, category chips, Mine/Ours/Ignore, Undo, done and empty states).
+- `mappingProblems` in `src/import/table.ts` (+ tests) and the mapping screen show which column is missing.
+
+Verification: `npm test` 73/73 and `npm run test:ist` green on Node 22.13.1 (`.nvmrc`; the system Node 18 fails the two PDF tests because pdf.js needs `Promise.withResolvers`), typecheck and lint clean. Not yet checked on a phone.
+Still open in M3: classifier, merchant memory (Pre-filled section, rule writes), fund select, loans.
