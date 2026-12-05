@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { X } from 'lucide-react-native';
@@ -45,6 +45,10 @@ export default function ReviewScreen() {
   const [labels, setLabels] = useState<Category[]>([]);
   const [pulledOut, setPulledOut] = useState<Set<number>>(new Set());
   const [history, setHistory] = useState<Committed[]>([]);
+  const [batchLater, setBatchLater] = useState(false);
+  // Choices for the item on screen. Reset whenever that item changes.
+  const [categoryName, setCategoryName] = useState<string | null>(null);
+  const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
 
   const reload = useCallback(() => {
     setRows(listUnreviewed());
@@ -58,10 +62,39 @@ export default function ReviewScreen() {
   const { small, needsYou } = useMemo(() => splitReviewQueue(rows, pulledOut), [rows, pulledOut]);
   const total = reviewed + rows.length;
 
-  function commit(ids: number[], scope: Scope, categoryId: number | null, labelIds: number[], batchLabel?: string) {
-    commitReview(ids, scope, categoryId, labelIds);
+  // One thing on screen at a time, so the fixed action bar always means "this".
+  // The batch comes first (spec order) unless put off with "Later".
+  const step: 'batch' | 'card' | 'done' =
+    small.length > 0 && (!batchLater || needsYou.length === 0) ? 'batch' : needsYou.length > 0 ? 'card' : 'done';
+  const current = step === 'card' ? needsYou[0] : null;
+  const itemKey = step === 'batch' ? 'batch' : current ? `row-${current.id}` : 'done';
+
+  const [shownKey, setShownKey] = useState(itemKey);
+  if (shownKey !== itemKey) {
+    // New item on screen: batch defaults to "Daily spends", single cards start empty.
+    setShownKey(itemKey);
+    setCategoryName(itemKey === 'batch' ? 'Daily spends' : null);
+    setLabelNames(new Set());
+  }
+
+  function commit(ids: number[], scope: Scope, batchLabel?: string) {
+    const categoryId = categories.find((c) => c.name === categoryName)?.id ?? null;
+    commitReview(ids, scope, categoryId, scope === 'ignore' ? [] : labelIdsFor(labels, labelNames));
     setHistory((h) => [...h, { ids, batchLabel, scope }]);
     reload();
+  }
+
+  function act(scope: Scope) {
+    if (step === 'batch') {
+      const name = categoryName ?? 'Other';
+      commit(
+        small.map((r) => r.id),
+        scope,
+        `✓ ${small.length} tagged as ${scope === 'mine' ? 'Mine' : 'Ours'} · ${name}`
+      );
+    } else if (current) {
+      commit([current.id], scope);
+    }
   }
 
   function undo() {
@@ -106,45 +139,59 @@ export default function ReviewScreen() {
     );
   }
 
+  const choices = (
+    <CategoryAndLabels
+      pickers={pickers}
+      categoryName={categoryName}
+      onCategory={setCategoryName}
+      labelNames={labelNames}
+      onLabels={setLabelNames}
+    />
+  );
+
   return (
-    <Screen title="Review spends" subtitle={`${reviewed} of ${total}`}>
+    <Screen
+      title="Review spends"
+      subtitle={`${reviewed} of ${total}`}
+      bottomInset={false}
+      footer={
+        step === 'done' ? undefined : (
+          <ActionBar
+            prompt={step === 'batch' ? `Tag all ${small.length} small payments as` : null}
+            suggested={step === 'batch' ? 'ours' : null}
+            canUndo={history.length > 0}
+            onScope={act}
+            onUndo={undo}
+            right={
+              step === 'batch'
+                ? needsYou.length > 0
+                  ? { label: 'Later', onPress: () => setBatchLater(true) }
+                  : null
+                : { label: 'Ignore', onPress: () => act('ignore') }
+            }
+          />
+        )
+      }
+    >
       {lastBatch ? (
         <Card variant="good">
           <Text style={styles.body}>{lastBatch}</Text>
-          <Button variant="link" label="Undo" onPress={undo} />
         </Card>
       ) : null}
 
-      {small.length > 0 ? (
-        <SmallBatch
-          rows={small}
-          pickers={pickers}
-          onTag={(scope, category, labelIds) =>
-            commit(
-              small.map((r) => r.id),
-              scope,
-              category.id,
-              labelIds,
-              `✓ ${small.length} tagged as ${scope === 'mine' ? 'Mine' : 'Ours'} · ${category.name}`
-            )
-          }
-          onPullOut={(id) => setPulledOut((s) => new Set(s).add(id))}
-        />
+      {step === 'batch' ? (
+        <SmallBatch rows={small} onPullOut={(id) => setPulledOut((s) => new Set(s).add(id))}>
+          {choices}
+        </SmallBatch>
       ) : null}
 
-      {needsYou.length > 0 ? (
-        <NeedsYouCard
-          key={needsYou[0].id}
-          row={needsYou[0]}
-          remaining={needsYou.length - 1}
-          pickers={pickers}
-          canUndo={history.length > 0}
-          onCommit={(scope, categoryId, labelIds) => commit([needsYou[0].id], scope, categoryId, labelIds)}
-          onUndo={undo}
-        />
+      {current ? (
+        <NeedsYouCard key={current.id} row={current} remaining={needsYou.length - 1}>
+          {choices}
+        </NeedsYouCard>
       ) : null}
 
-      {rows.length === 0 ? (
+      {step === 'done' ? (
         <Card>
           <Text style={styles.cardTitle}>All caught up</Text>
           <Text style={styles.muted}>
@@ -154,9 +201,64 @@ export default function ReviewScreen() {
             Your choices are remembered per merchant, so next month most of these will be pre-filled.
           </Text>
           <Button label="Next: split savings" onPress={() => router.replace('/savings')} />
+          {history.length > 0 ? <Button variant="link" label="← Undo" onPress={undo} /> : null}
         </Card>
       ) : null}
     </Screen>
+  );
+}
+
+// ------------------------------------------------------------------
+// Fixed action bar: the same Mine / Ours / Undo / tip / Ignore for whichever
+// item is on screen, always in the same place above the tab bar.
+// ------------------------------------------------------------------
+
+function ActionBar({
+  prompt,
+  suggested,
+  canUndo,
+  onScope,
+  onUndo,
+  right,
+}: {
+  prompt: string | null;
+  suggested: 'mine' | 'ours' | null;
+  canUndo: boolean;
+  onScope: (scope: Scope) => void;
+  onUndo: () => void;
+  right: { label: string; onPress: () => void } | null;
+}) {
+  return (
+    <View style={styles.actionBar}>
+      {prompt ? <Text style={[styles.caption, styles.center]}>{prompt}</Text> : null}
+      <View style={styles.scopeGrid}>
+        <View style={styles.flex}>
+          <ScopeButton scope="mine" suggested={suggested === 'mine'} onPress={() => onScope('mine')} />
+        </View>
+        <View style={styles.flex}>
+          <ScopeButton scope="ours" suggested={suggested === 'ours'} onPress={() => onScope('ours')} />
+        </View>
+      </View>
+      <View style={styles.footerRow}>
+        <Pressable
+          onPress={onUndo}
+          disabled={!canUndo}
+          style={styles.textButton}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canUndo }}
+        >
+          <Text style={[styles.link, !canUndo && styles.disabled]}>← Undo</Text>
+        </Pressable>
+        <Text style={[styles.caption, styles.flex, styles.center]}>Mine stays on this phone · Ours is shared</Text>
+        {right ? (
+          <Pressable onPress={right.onPress} style={styles.textButton} accessibilityRole="button">
+            <Text style={styles.link}>{right.label}</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.textButton} />
+        )}
+      </View>
+    </View>
   );
 }
 
@@ -166,21 +268,14 @@ export default function ReviewScreen() {
 
 function SmallBatch({
   rows,
-  pickers,
-  onTag,
   onPullOut,
+  children,
 }: {
   rows: ReviewRow[];
-  pickers: Pickers;
-  onTag: (scope: 'mine' | 'ours', category: Category, labelIds: number[]) => void;
   onPullOut: (id: number) => void;
+  children: React.ReactNode;
 }) {
-  const [scope, setScope] = useState<'mine' | 'ours'>('ours');
-  const [categoryName, setCategoryName] = useState('Daily spends');
-  const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
   const [open, setOpen] = useState(false);
-  const { categories } = pickers;
-  const category = categories.find((c) => c.name === categoryName) ?? categories[0];
 
   return (
     <Card>
@@ -189,29 +284,8 @@ function SmallBatch({
       </Text>
       <Text style={styles.muted}>Mostly UPI to shops and QR codes</Text>
 
-      <View style={styles.scopeGrid}>
-        <View style={styles.flex}>
-          <ScopeButton scope="mine" suggested={scope === 'mine'} onPress={() => setScope('mine')} />
-        </View>
-        <View style={styles.flex}>
-          <ScopeButton scope="ours" suggested={scope === 'ours'} onPress={() => setScope('ours')} />
-        </View>
-      </View>
+      {children}
 
-      <CategoryAndLabels
-        pickers={pickers}
-        categoryName={categoryName}
-        onCategory={setCategoryName}
-        labelNames={labelNames}
-        onLabels={setLabelNames}
-      />
-
-      {category ? (
-        <Button
-          label={`Tag all ${rows.length}`}
-          onPress={() => onTag(scope, category, labelIdsFor(pickers.labels, labelNames))}
-        />
-      ) : null}
       <Button variant="link" label={open ? 'Hide them' : 'Look through them'} onPress={() => setOpen(!open)} />
 
       {open
@@ -250,24 +324,14 @@ function SmallBatch({
 function NeedsYouCard({
   row,
   remaining,
-  pickers,
-  canUndo,
-  onCommit,
-  onUndo,
+  children,
 }: {
   row: ReviewRow;
   remaining: number;
-  pickers: Pickers;
-  canUndo: boolean;
-  onCommit: (scope: Scope, categoryId: number | null, labelIds: number[]) => void;
-  onUndo: () => void;
+  children: React.ReactNode;
 }) {
   const parsed = parseNarration(row.description);
-  const [categoryName, setCategoryName] = useState<string | null>(null);
-  const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
   const [showRaw, setShowRaw] = useState(false);
-  const categoryId = pickers.categories.find((c) => c.name === categoryName)?.id ?? null;
-  const labelIds = labelIdsFor(pickers.labels, labelNames);
 
   return (
     <View style={styles.needsYou}>
@@ -305,38 +369,8 @@ function NeedsYouCard({
           </Text>
         ) : null}
 
-        <CategoryAndLabels
-          pickers={pickers}
-          categoryName={categoryName}
-          onCategory={setCategoryName}
-          labelNames={labelNames}
-          onLabels={setLabelNames}
-        />
+        {children}
       </Card>
-
-      <View style={styles.scopeGrid}>
-        <View style={styles.flex}>
-          <ScopeButton scope="mine" suggested={false} onPress={() => onCommit('mine', categoryId, labelIds)} />
-        </View>
-        <View style={styles.flex}>
-          <ScopeButton scope="ours" suggested={false} onPress={() => onCommit('ours', categoryId, labelIds)} />
-        </View>
-      </View>
-      <View style={styles.footerRow}>
-        <Pressable
-          onPress={onUndo}
-          disabled={!canUndo}
-          style={styles.textButton}
-          accessibilityRole="button"
-          accessibilityState={{ disabled: !canUndo }}
-        >
-          <Text style={[styles.link, !canUndo && styles.disabled]}>← Undo</Text>
-        </Pressable>
-        <Text style={[styles.caption, styles.flex, styles.center]}>Mine stays on this phone · Ours is shared</Text>
-        <Pressable onPress={() => onCommit('ignore', null, [])} style={styles.textButton} accessibilityRole="button">
-          <Text style={styles.link}>Ignore</Text>
-        </Pressable>
-      </View>
     </View>
   );
 }
@@ -496,7 +530,8 @@ const styles = StyleSheet.create({
   disclosure: { minHeight: size.touch, justifyContent: 'center' },
   raw: { ...typeTokens.caption, color: colors.inkMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginVertical: space.s },
-  scopeGrid: { flexDirection: 'row', gap: space.m, marginVertical: space.s },
+  scopeGrid: { flexDirection: 'row', gap: space.m },
+  actionBar: { gap: space.s },
   footerRow: { flexDirection: 'row', alignItems: 'center', gap: space.s },
   textButton: { minHeight: size.touch, minWidth: size.touch, justifyContent: 'center', paddingHorizontal: space.xs },
   rowRight: { flexDirection: 'row', alignItems: 'center', gap: space.xs },

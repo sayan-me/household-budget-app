@@ -40,10 +40,13 @@ interface ScreenProps {
   right?: React.ReactNode;
   children: React.ReactNode;
   footer?: React.ReactNode;
+  /** False on tab screens: the tab bar already sits over the home-indicator area. */
+  bottomInset?: boolean;
 }
 
-export function Screen({ title, subtitle, back, right, children, footer }: ScreenProps) {
-  const insets = useSafeAreaInsets();
+export function Screen({ title, subtitle, back, right, children, footer, bottomInset = true }: ScreenProps) {
+  const safeInsets = useSafeAreaInsets();
+  const insets = bottomInset ? safeInsets : { ...safeInsets, bottom: 0 };
   const router = useRouter();
 
   return (
@@ -492,6 +495,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.screen,
     paddingTop: space.m,
     backgroundColor: colors.bg,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
   },
 
   card: {
