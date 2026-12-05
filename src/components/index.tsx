@@ -100,6 +100,7 @@ export function Screen({
 
       <ScrollView
         ref={scrollRef}
+        testID="screen-scroll"
         contentContainerStyle={[
           styles.body,
           { paddingBottom: insets.bottom + (footer ? 0 : space.xl) },

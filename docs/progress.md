@@ -88,3 +88,13 @@ Still open in M3: classifier, merchant memory (Pre-filled section, rule writes),
 - "+ New" chip on category lists creates a category on the spot (`checkNewCategory`, `addCategory`).
 - Free labels (e.g. "Goa trip"): `labels` + `transaction_labels` tables, migration `0001_labels`, multi-select chips with "+ New" on Needs-you cards and the batch; saved with the commit, cleared by Undo.
 Verification: `npm test` 77/77 on Node 22.13.1, typecheck and lint clean. Not yet checked on a phone. Still open: showing/filtering labels on the Spending screen.
+
+## Regression tests for this session's fixes (5 Dec 2026)
+
+- `src/db/migrations.test.ts`: real SQLite (`node:sqlite`) + Drizzle's expo migrator over the real `.sql` files: fresh install, re-run no-op, tables match `schema.ts`, the pre-drizzle phone crash without the fix and recovery with `adoptLegacySchema` (data kept, 0001 applied), every migration registered in `migrations.js` and the journal.
+- `src/db/migrationError.test.ts`: the database error screen shows SQLite's reason from `cause` (`describeMigrationError`, now used by `app/_layout.tsx`).
+- `src/domain/review.test.ts`: `reviewStep` puts single spends before the batch.
+- `__tests__/reviewScreen.test.tsx` (14): payee/amount/date/note on cards, raw bank text, cards before batch, exactly one Mine/Ours outside the scroll area, batch preview + "Show all", batch tag, Ignore/Undo, "+ New" category (incl. reuse and empty error), "+ New" label saved with the spend, choices reset per card, scroll-to-top per card, empty state.
+- `__tests__/mapScreen.test.tsx` (5): missing Description/Date named and import blocked, fixing clears it, numeric-Description warning.
+Mutation-checked: disabling `adoptLegacySchema`, unregistering migration 0001, dropping `scrollKey`, and swapping the review order each make tests fail.
+New standing rule in AGENTS.md hard rule 10: every fix ships with a regression test.

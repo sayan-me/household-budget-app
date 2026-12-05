@@ -1,4 +1,4 @@
-import { formatShortDate, splitReviewQueue, sumPaise, type ReviewRow } from './review';
+import { formatShortDate, reviewStep, splitReviewQueue, sumPaise, type ReviewRow } from './review';
 
 const row = (id: number, amountPaise: number): ReviewRow => ({
   id,
@@ -34,4 +34,16 @@ describe('formatShortDate', () => {
 
 it('sumPaise', () => {
   expect(sumPaise([row(1, 100), row(2, 250)])).toBe(350);
+});
+
+describe('reviewStep (regression: batch-first hid every payee and date)', () => {
+  it('single spends come before the small-payments batch', () => {
+    expect(reviewStep(222, 185)).toBe('card');
+  });
+  it('the batch comes once the single spends are done', () => {
+    expect(reviewStep(222, 0)).toBe('batch');
+  });
+  it('done when nothing is left', () => {
+    expect(reviewStep(0, 0)).toBe('done');
+  });
 });

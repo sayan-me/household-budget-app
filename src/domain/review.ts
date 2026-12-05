@@ -31,6 +31,20 @@ export function splitReviewQueue(
   return { small, needsYou };
 }
 
+export type ReviewStep = 'card' | 'batch' | 'done';
+
+/**
+ * What the Review screen shows next. Single spends come before the
+ * small-payments batch: they're the larger amounts, where the payee, date and
+ * note decide Mine or Ours, and putting the batch first hid all of that
+ * (owner feedback, 5 Dec 2026).
+ */
+export function reviewStep(smallCount: number, needsYouCount: number): ReviewStep {
+  if (needsYouCount > 0) return 'card';
+  if (smallCount > 0) return 'batch';
+  return 'done';
+}
+
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 

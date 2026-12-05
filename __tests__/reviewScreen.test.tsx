@@ -1,0 +1,245 @@
+// Regression tests for the Review screen (screens.md §4 + owner feedback, 5 Dec 2026).
+// The database layer is replaced by an in-memory fake so the real screen,
+// components and pure helpers run together.
+
+import { fireEvent, render, within } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
+
+import ReviewScreen from '../app/(tabs)/review';
+
+// ---- fakes ---------------------------------------------------------------
+
+jest.mock('expo-router', () => {
+  const React = jest.requireActual<typeof import('react')>('react');
+  return {
+    router: { push: jest.fn(), replace: jest.fn() },
+    useRouter: () => ({ back: jest.fn() }),
+    useFocusEffect: (cb: () => void) => React.useEffect(cb, [cb]),
+  };
+});
+
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+
+interface FakeRow {
+  id: number;
+  date: string;
+  amountPaise: number;
+  description: string;
+  accountName: string;
+  reviewed: boolean;
+}
+
+const fake = {
+  rows: [] as FakeRow[],
+  categories: [] as { id: number; name: string }[],
+  labels: [] as { id: number; name: string }[],
+};
+
+jest.mock('../src/db/review', () => ({
+  listUnreviewed: jest.fn(() =>
+    fake.rows.filter((r) => !r.reviewed).map(({ reviewed: _reviewed, ...rest }) => rest)
+  ),
+  countReviewed: jest.fn(() => fake.rows.filter((r) => r.reviewed).length),
+  listCategories: jest.fn(() => [...fake.categories]),
+  listLabels: jest.fn(() => [...fake.labels]),
+  addCategory: jest.fn((name: string) => {
+    const item = { id: 100 + fake.categories.length, name };
+    fake.categories.push(item);
+    return item;
+  }),
+  addLabel: jest.fn((name: string) => {
+    const item = { id: 200 + fake.labels.length, name };
+    fake.labels.push(item);
+    return item;
+  }),
+  commitReview: jest.fn((ids: number[]) => {
+    for (const r of fake.rows) if (ids.includes(r.id)) r.reviewed = true;
+  }),
+  undoReview: jest.fn((ids: number[]) => {
+    for (const r of fake.rows) if (ids.includes(r.id)) r.reviewed = false;
+  }),
+}));
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const db = require('../src/db/review') as Record<string, jest.Mock>;
+
+// SYNTHETIC narrations shaped like real HDFC rows. Never paste real ones here.
+const row = (id: number, amountPaise: number, description: string, date = '2026-09-03'): FakeRow => ({
+  id,
+  date,
+  amountPaise,
+  description,
+  accountName: 'HDFC savings',
+  reviewed: false,
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  fake.categories = ['Groceries', 'Daily spends', 'Eating out', 'Other'].map((name, i) => ({ id: i + 1, name }));
+  fake.labels = [];
+  fake.rows = [
+    row(1, 39500, 'UPI-GREEN LEAF CAFE-Q123456789@YBL-YESB0YBLUPI-111122223333-REMARK', '2026-09-02'),
+    row(2, 110000, 'UPI-RAMESH KUMAR-RAMESHK99@OKSBI-SBIN0001234-222233334444-SCHOOL VAN'),
+    ...[1, 2, 3, 4, 5, 6].map((n) =>
+      row(10 + n, 5000 + n, `UPI-TEA STALL ${n}-******12${n}@YBL-YESB0YBLUPI-33334444555${n}-VEGGIES`)
+    ),
+  ];
+});
+
+const scrollArea = (view: Awaited<ReturnType<typeof render>>) => view.getByTestId('screen-scroll');
+
+// ---- tests ---------------------------------------------------------------
+
+describe('Review screen', () => {
+  it('shows the spend details: payee, amount, date · account · channel, and your UPI note', async () => {
+    const view = await render(<ReviewScreen />);
+    // Regression: cards once showed only "₹225" and no payee or date.
+    expect(view.getByText('Green Leaf Cafe')).toBeTruthy();
+    expect(view.getByText('₹395')).toBeTruthy();
+    expect(view.getByText('Wed 2 Sep · HDFC savings · UPI')).toBeTruthy();
+
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(view.getByText('Ramesh Kumar')).toBeTruthy();
+    expect(view.getByText('Your note: “School van”')).toBeTruthy();
+  });
+
+  it('keeps the raw bank text one tap away', async () => {
+    const view = await render(<ReviewScreen />);
+    expect(view.queryByText(/^UPI-GREEN LEAF CAFE/)).toBeNull();
+    await fireEvent.press(view.getByText('Show bank text'));
+    expect(view.getByText(/^UPI-GREEN LEAF CAFE/)).toBeTruthy();
+  });
+
+  it('shows single spends before the small-payments batch', async () => {
+    // Regression: batch-first hid every payee and date until 222 rows were tagged.
+    const view = await render(<ReviewScreen />);
+    expect(view.queryByText(/small payments under ₹200/)).toBeNull();
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(view.getByText(/6 small payments under ₹200/)).toBeTruthy();
+  });
+
+  it('has exactly one Mine and one Ours, in the fixed bar outside the scroll area', async () => {
+    // Regression: the batch had its own Mine/Ours at the top and cards had them at the bottom.
+    const view = await render(<ReviewScreen />);
+    const check = () => {
+      expect(view.getAllByRole('button', { name: 'Mine' })).toHaveLength(1);
+      expect(view.getAllByRole('button', { name: 'Ours' })).toHaveLength(1);
+      expect(within(scrollArea(view)).queryByRole('button', { name: 'Mine' })).toBeNull();
+      expect(view.getByText('Mine stays on this phone · Ours is shared')).toBeTruthy();
+      expect(within(scrollArea(view)).queryByText('Mine stays on this phone · Ours is shared')).toBeNull();
+    };
+    check(); // single card
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    check(); // batch
+  });
+
+  it('the batch lists its first 5 payments with details and can show all', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(view.getByText('Tea Stall 1')).toBeTruthy();
+    expect(view.getByText('Tea Stall 5')).toBeTruthy();
+    expect(view.queryByText('Tea Stall 6')).toBeNull();
+    expect(view.getAllByText('Thu 3 Sep · “Veggies”').length).toBe(5);
+    await fireEvent.press(view.getByText('Show all 6'));
+    expect(view.getByText('Tea Stall 6')).toBeTruthy();
+  });
+
+  it('one tap on Mine tags the whole batch with the chosen category', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'mine', 2, []);
+    expect(view.getByText('✓ 6 tagged as Mine · Daily spends')).toBeTruthy();
+  });
+
+  it('Ignore and Undo work on single cards', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ignore', null, []);
+    expect(view.getByText('Ramesh Kumar')).toBeTruthy();
+    await fireEvent.press(view.getByRole('button', { name: '← Undo' }));
+    expect(db.undoReview).toHaveBeenLastCalledWith([1]);
+    expect(view.getByText('Green Leaf Cafe')).toBeTruthy();
+  });
+
+  it('creates a custom category with "+ New", selects it and saves the spend with it', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getAllByText('+ New')[0]);
+    await fireEvent.changeText(view.getByLabelText('New category, e.g. Kids'), '  kids school ');
+    await fireEvent.press(view.getByText('Add category'));
+    expect(db.addCategory).toHaveBeenCalledWith('Kids school');
+    expect(view.getByRole('button', { name: 'Kids school' }).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 104, []);
+  });
+
+  it('reuses an existing category instead of making a twin', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getAllByText('+ New')[0]);
+    await fireEvent.changeText(view.getByLabelText('New category, e.g. Kids'), 'groceries');
+    await fireEvent.press(view.getByText('Add category'));
+    expect(db.addCategory).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', 1, []);
+  });
+
+  it('shows an error for an empty category name', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getAllByText('+ New')[0]);
+    await fireEvent.press(view.getByText('Add category'));
+    expect(view.getByText('Type a name first.')).toBeTruthy();
+  });
+
+  it('creates a free label and saves it with the spend', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getAllByText('+ New')[1]);
+    await fireEvent.changeText(view.getByLabelText('New label, e.g. Goa trip'), 'Goa trip');
+    await fireEvent.press(view.getByText('Add label'));
+    expect(db.addLabel).toHaveBeenCalledWith('Goa trip');
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [200]);
+  });
+
+  it('category and labels reset for the next card', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Eating out' }));
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(view.getByRole('button', { name: 'Eating out' }).props.accessibilityState).toMatchObject({
+      selected: false,
+    });
+  });
+
+  it('scrolls back to the top for each new card, so its details are on screen', async () => {
+    // Regression: the next card kept the old scroll position and its payee/date were hidden above.
+    // Jest's ScrollView is a stub without scrollTo, so give it one we can watch.
+    const scrollTo = jest.fn();
+    const proto = ScrollView.prototype as unknown as { scrollTo?: unknown };
+    proto.scrollTo = scrollTo;
+    try {
+      const view = await render(<ReviewScreen />);
+      scrollTo.mockClear();
+      await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+      expect(view.getByText('Ramesh Kumar')).toBeTruthy();
+      expect(scrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+      scrollTo.mockClear();
+      await fireEvent.press(view.getByText('Show bank text'));
+      expect(scrollTo).not.toHaveBeenCalled(); // same card: don't jump while reading it
+    } finally {
+      delete proto.scrollTo;
+    }
+  });
+
+  it('empty state points to Import', async () => {
+    fake.rows = [];
+    const view = await render(<ReviewScreen />);
+    expect(view.getByText("Nothing to review yet. Import last month's statements first.")).toBeTruthy();
+  });
+});

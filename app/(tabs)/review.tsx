@@ -17,7 +17,7 @@ import {
 import { checkNewCategory, checkNewLabel } from '../../src/domain/categories';
 import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
-import { formatShortDate, splitReviewQueue, sumPaise, type ReviewRow } from '../../src/domain/review';
+import { formatShortDate, reviewStep, splitReviewQueue, sumPaise, type ReviewRow } from '../../src/domain/review';
 import { colors, radius, size, space, type as typeTokens } from '../../src/theme/tokens';
 
 type Scope = 'mine' | 'ours' | 'ignore';
@@ -65,7 +65,7 @@ export default function ReviewScreen() {
   // Single spends come first: they're the bigger amounts where the details
   // (payee, date, note) decide Mine or Ours. The small-payments batch is the
   // quick mop-up at the end.
-  const step: 'batch' | 'card' | 'done' = needsYou.length > 0 ? 'card' : small.length > 0 ? 'batch' : 'done';
+  const step = reviewStep(small.length, needsYou.length);
   const current = step === 'card' ? needsYou[0] : null;
   const itemKey = step === 'batch' ? 'batch' : current ? `row-${current.id}` : 'done';
 

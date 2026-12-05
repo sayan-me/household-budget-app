@@ -75,6 +75,7 @@ npm run lint              # eslint
 7. **Copy is specified.** Use the strings in `screens.md` verbatim.
 8. **Accessibility:** every touchable is ≥ 44×44 pt, has an accessibility label if it's icon-only, and Mine/Ours are never shown by colour alone.
 9. Small commits, one milestone step at a time, tests green before moving on. Don't skip, disable or delete tests to get green.
+10. **Every fix ships with a regression test** (owner rule, 5 Dec 2026). Before or with the fix, add a test that fails on the old code and passes on the new one, at the lowest level that can catch it: a unit test for pure logic, a screen test (`__tests__/`, React Native Testing Library) for UI behaviour, a real-SQLite test (`src/db/migrations.test.ts`) for schema and migrations. Name the bug in the test's comment.
 
 ## Milestones
 
