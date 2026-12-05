@@ -22,3 +22,4 @@
 | Locked PDF | works with caveats | Same inlined module verified against `hdfc_card_sample_locked.pdf` with `test1234`; output identical to the plain fixture. On-device verification pending |
 
 Remaining M0 device checks (needs a phone/emulator; none available in this environment): open `hdfc_card_sample.pdf` and `hdfc_card_sample_locked.pdf` through the WebView bridge on iOS and Android and confirm the reader posts `ready` (no hanging imports).
+- **Adopt databases made by the pre-drizzle bootstrap (5 Dec 2026).** Builds before `bbd0d5f` created tables with a hand-written `CREATE TABLE IF NOT EXISTS` script and never wrote `__drizzle_migrations`, so the migrator re-ran 0000 and failed with "table `accounts` already exists". `src/db/adoptLegacySchema.ts` marks 0000 as applied when `accounts` exists but the journal is empty (same tables and columns), instead of making testers wipe their data. The DB error screen now shows Drizzle's `cause`, the real SQLite reason.

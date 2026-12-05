@@ -42,9 +42,13 @@ export default function RootLayout() {
   }, [loaded, migrationsState.success]);
 
   if (migrationsState.error) {
+    // Drizzle wraps the SQLite error: its message is only the failing SQL,
+    // and the real reason (e.g. "table already exists") is in `cause`.
+    const { cause } = migrationsState.error as Error & { cause?: unknown };
+    const reason = cause instanceof Error ? cause.message : migrationsState.error.message;
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>Couldn&apos;t open the local database: {migrationsState.error.message}</Text>
+        <Text>Couldn&apos;t open the local database: {reason}</Text>
       </View>
     );
   }

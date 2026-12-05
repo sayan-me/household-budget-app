@@ -67,3 +67,7 @@ Still open:
 - M3 (classify/review) has only `src/domain/merchantKey.ts` drafted; the rest is not started.
 
 Next: M3 · Classify and review.
+
+## Fix: "Couldn't open the local database" on iPhone (5 Dec 2026)
+
+Phones that ran a build before the drizzle-kit switch already had the tables but no `__drizzle_migrations` rows, so migration 0000 re-ran and SQLite refused `CREATE TABLE accounts`. `adoptLegacySchema` now records 0000 as applied on such databases before `useMigrations` runs (5 unit tests). The error screen shows the underlying SQLite message. `DEFAULT false` was not the cause: expo-sqlite bundles SQLite 3.53.3. Verification: `npm test` 40/40, typecheck and lint clean. Still needs an on-device check on the phone that hit it.
