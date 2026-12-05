@@ -45,7 +45,6 @@ export default function ReviewScreen() {
   const [labels, setLabels] = useState<Category[]>([]);
   const [pulledOut, setPulledOut] = useState<Set<number>>(new Set());
   const [history, setHistory] = useState<Committed[]>([]);
-  const [batchLater, setBatchLater] = useState(false);
   // Choices for the item on screen. Reset whenever that item changes.
   const [categoryName, setCategoryName] = useState<string | null>(null);
   const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
@@ -63,9 +62,10 @@ export default function ReviewScreen() {
   const total = reviewed + rows.length;
 
   // One thing on screen at a time, so the fixed action bar always means "this".
-  // The batch comes first (spec order) unless put off with "Later".
-  const step: 'batch' | 'card' | 'done' =
-    small.length > 0 && (!batchLater || needsYou.length === 0) ? 'batch' : needsYou.length > 0 ? 'card' : 'done';
+  // Single spends come first: they're the bigger amounts where the details
+  // (payee, date, note) decide Mine or Ours. The small-payments batch is the
+  // quick mop-up at the end.
+  const step: 'batch' | 'card' | 'done' = needsYou.length > 0 ? 'card' : small.length > 0 ? 'batch' : 'done';
   const current = step === 'card' ? needsYou[0] : null;
   const itemKey = step === 'batch' ? 'batch' : current ? `row-${current.id}` : 'done';
 
@@ -163,11 +163,7 @@ export default function ReviewScreen() {
             onScope={act}
             onUndo={undo}
             right={
-              step === 'batch'
-                ? needsYou.length > 0
-                  ? { label: 'Later', onPress: () => setBatchLater(true) }
-                  : null
-                : { label: 'Ignore', onPress: () => act('ignore') }
+              step === 'batch' ? null : { label: 'Ignore', onPress: () => act('ignore') }
             }
           />
         )
@@ -266,6 +262,8 @@ function ActionBar({
 // Small payments batch (screens.md §4 item 3)
 // ------------------------------------------------------------------
 
+const PREVIEW_COUNT = 5;
+
 function SmallBatch({
   rows,
   onPullOut,
@@ -284,12 +282,7 @@ function SmallBatch({
       </Text>
       <Text style={styles.muted}>Mostly UPI to shops and QR codes</Text>
 
-      {children}
-
-      <Button variant="link" label={open ? 'Hide them' : 'Look through them'} onPress={() => setOpen(!open)} />
-
-      {open
-        ? rows.map((row) => {
+      {(open ? rows : rows.slice(0, PREVIEW_COUNT)).map((row) => {
             const parsed = parseNarration(row.description);
             return (
               <Row
@@ -311,8 +304,16 @@ function SmallBatch({
                 }
               />
             );
-          })
-        : null}
+          })}
+      {rows.length > PREVIEW_COUNT ? (
+        <Button
+          variant="link"
+          label={open ? 'Show fewer' : `Show all ${rows.length}`}
+          onPress={() => setOpen(!open)}
+        />
+      ) : null}
+
+      {children}
     </Card>
   );
 }
