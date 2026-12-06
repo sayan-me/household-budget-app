@@ -1,5 +1,8 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -63,9 +66,15 @@ export function Screen({
   const safeInsets = useSafeAreaInsets();
   const insets = bottomInset ? safeInsets : { ...safeInsets, bottom: 0 };
   const router = useRouter();
+  const keyboardOpen = useKeyboardOpen();
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top }]}>
+    <KeyboardAvoidingView
+      style={[styles.screen, { paddingTop: insets.top }]}
+      // iOS: the ScrollView below moves itself (automaticallyAdjustKeyboardInsets).
+      // Android (edge-to-edge, so the window no longer resizes): shrink the screen.
+      behavior={Platform.OS === 'android' ? 'padding' : undefined}
+    >
       <View style={styles.header}>
         <View style={styles.headerSide}>
           {back === 'back' && (
@@ -101,6 +110,11 @@ export function Screen({
       <ScrollView
         ref={scrollRef}
         testID="screen-scroll"
+        // Keeps a focused text box above the keyboard: the scroll area gets a
+        // bottom inset the height of the keyboard and scrolls the box into view.
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
         contentContainerStyle={[
           styles.body,
           { paddingBottom: insets.bottom + (footer ? 0 : space.xl) },
@@ -109,13 +123,31 @@ export function Screen({
         {children}
       </ScrollView>
 
-      {footer ? (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + space.m }]}>
+      {/* Hidden while typing: it would only take room from the text box. */}
+      {footer && !keyboardOpen ? (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + space.m }]} testID="screen-footer">
           {footer}
         </View>
       ) : null}
-    </View>
+    </KeyboardAvoidingView>
   );
+}
+
+function useKeyboardOpen(): boolean {
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow', () =>
+      setOpen(true)
+    );
+    const hide = Keyboard.addListener(Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide', () =>
+      setOpen(false)
+    );
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  return open;
 }
 
 // ------------------------------------------------------------------

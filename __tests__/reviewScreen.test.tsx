@@ -2,8 +2,8 @@
 // The database layer is replaced by an in-memory fake so the real screen,
 // components and pure helpers run together.
 
-import { fireEvent, render, within } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { act, fireEvent, render, within } from '@testing-library/react-native';
+import { Keyboard, ScrollView } from 'react-native';
 
 import ReviewScreen from '../app/(tabs)/review';
 import { NO_CATEGORY_WARNING } from '../src/domain/review';
@@ -425,6 +425,38 @@ describe('Review screen', () => {
       expect(chip.props.accessibilityHint).toBe('Hold to rename or delete');
       await fireEvent(chip, 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
       expect(view.getByLabelText('Rename category')).toBeTruthy();
+    });
+  });
+
+  describe('typing in a text box: the keyboard must not cover it', () => {
+    // Regression (6 Dec 2026): on iPhone the keyboard hid the "Edit label" box.
+    const keyboard = (Keyboard as unknown as { _emitter: { emit: (e: string, p: object) => void } })._emitter;
+
+    it('the scroll area moves a focused box above the keyboard', async () => {
+      const view = await render(<ReviewScreen />);
+      expect(scrollArea(view).props).toMatchObject({
+        automaticallyAdjustKeyboardInsets: true,
+        keyboardShouldPersistTaps: 'handled',
+      });
+    });
+
+    it('the rename and "+ New" boxes are inside that scroll area', async () => {
+      fake.labels = [{ id: 60, name: 'School van fees' }];
+      const view = await render(<ReviewScreen />);
+      await fireEvent(view.getByRole('button', { name: 'School van fees' }), 'longPress');
+      expect(within(scrollArea(view)).getByLabelText('Rename label')).toBeTruthy();
+      await fireEvent.press(view.getByText('Cancel'));
+      await fireEvent.press(view.getAllByText('+ New')[1]);
+      expect(within(scrollArea(view)).getByLabelText('New label, e.g. Goa trip')).toBeTruthy();
+    });
+
+    it('the action bar steps aside while the keyboard is open, and comes back after', async () => {
+      const view = await render(<ReviewScreen />);
+      expect(view.getByTestId('screen-footer')).toBeTruthy();
+      await act(async () => keyboard.emit('keyboardWillShow', { endCoordinates: { height: 300, screenY: 500 } }));
+      expect(view.queryByTestId('screen-footer')).toBeNull();
+      await act(async () => keyboard.emit('keyboardWillHide', {}));
+      expect(view.getByTestId('screen-footer')).toBeTruthy();
     });
   });
 
