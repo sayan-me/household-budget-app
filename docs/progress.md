@@ -98,3 +98,27 @@ Verification: `npm test` 77/77 on Node 22.13.1, typecheck and lint clean. Not ye
 - `__tests__/mapScreen.test.tsx` (5): missing Description/Date named and import blocked, fixing clears it, numeric-Description warning.
 Mutation-checked: disabling `adoptLegacySchema`, unregistering migration 0001, dropping `scrollKey`, and swapping the review order each make tests fail.
 New standing rule in AGENTS.md hard rule 10: every fix ships with a regression test.
+
+## CI (6 Dec 2026)
+
+`.github/workflows/ci.yml` runs on every pull request and every push to main: `npm ci`, typecheck, lint, Jest in UTC and in Asia/Kolkata, and `verify:pdf-reader` against both PDF fixtures (plain and locked). Node comes from `.nvmrc`, now 22.16.0 (the real-SQLite test helper needs `StatementSync#setReturnArrays`). Run `nvm install` once locally.
+
+## M3 · Classify and review — DONE (6 Dec 2026, on-device check pending)
+
+- `src/domain/classify.ts`: rule-based classifier with one test per rule: card bill (`IB BILLPAY`, `FUND TRF CC`, `CREDIT CARD PAYMENT` glued or not), own-account `FT`/NEFT/IMPS marked SELF, RD/FD instalments, loan payout (credit ≥ ₹10,000 with LOAN/DISB), refunds (REFUND/REVERSAL/`REV-`, any other card credit), fuel surcharge waiver (→ Fuel), income, EMI account, loan auto-debit (ACH/NACH/ECS/SI with a loan word or a loan's EMI amount), card EMI only with an `n/N` instalment ("EMI" prefix alone stays a spend), cash (ATM/NWD/CASH WDL), fees (IGST/CGST/SGST/DCC/markup/late or annual fee → Fees). `matchRefund` links a refund to its purchase (same account and merchant, amount ≤ original, ≤ 60 days) and a surcharge waiver to the fuel purchase within 3 days.
+- `src/domain/merchantKey.ts`: UPI → VPA; masked VPA → payee + VPA domain; masked account → `acct ••1234`; NEFT/IMPS/ACH/SI/POS/FT → parsed payee; card → description minus refs, digits, glued city. `REV-UPI` keys like the payment it reverses.
+- `importRows` classifies every row and links refunds; `reclassifyUnreviewed` re-sorts rows nobody has reviewed (EMI switch, new loan). Reviewed rows are never touched.
+- Review: Pre-filled from last time (Accept all, tap a pill to flip Mine ↔ Ours) → Needs-you cards → small batch. Single-card choices upsert `merchant_rules`; the batch never does. Undo restores rows, pre-set categories and memory. Hint box copy from screens.md §4. "✓ {k} sorted for you" banner lists transfers, card bills, income, matched refunds, loan EMIs and loan payouts, with "Review it" to send a wrong guess back. Unmatched refunds come to review.
+- Settings: Loans section + Add loan form; EMI-account switch offers "Re-sort this month's rows?".
+- Tests: `src/db/testing/realDb.ts` runs Drizzle's expo driver on node:sqlite with every migration; persist, merchant memory, sorted-for-you and loans run on real SQL with the synthetic fixtures. **Done when:** after reviewing August of the savings fixture, September is 126/126 pre-filled (needs ≥ 80%); mutation-checked (turning memory off fails 4 tests).
+
+Verification: `npm test` 223/223, `npm run test:ist` 223/223, typecheck and lint clean.
+
+Still open:
+- Not yet checked on a phone (iPhone or Android), including the Android PDF bridge from M0.
+- "Paid from a fund?" select on cards: funds don't exist until M5.
+- Loan payout confirmation (Confirm / It's not a loan): payouts are sorted with a "won't count as income" line and "Review it" instead; a real confirm card can come with Savings (M5), where it matters.
+- Transfers to/from the partner and same-amount-between-own-accounts matching (mvp-spec) need partner identifiers from M4.
+- Small-payment limit is fixed at ₹200 (Settings editor later).
+
+Next: M4 · Household sync.

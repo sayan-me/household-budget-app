@@ -4,11 +4,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { X } from 'lucide-react-native';
 
-import { Button, Card, Chip, MoneyText, Row, Screen, ScopeButton } from '../../src/components';
+import { Banner, Button, Card, Chip, MoneyText, Row, Screen, ScopeButton, ScopePill } from '../../src/components';
 import {
+  acceptPrefilled,
   addCategory,
   addLabel,
   commitReview,
+  listAutoSorted,
+  sendToReview,
+  type ReviewUndo,
   deleteCategory,
   deleteLabel,
   countReviewed,
@@ -24,14 +28,18 @@ import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
 import {
   confirmationText,
+  flipScope,
   formatShortDate,
+  hintFor,
   NO_CATEGORY_WARNING,
+  prefilledSubtitle,
   reviewStep,
   shouldWarnNoCategory,
   splitReviewQueue,
   sumPaise,
   type ReviewRow,
 } from '../../src/domain/review';
+import { sortedBannerTitle, summariseSorted, type AutoSortedRow, type SortedLine } from '../../src/domain/sorted';
 import { colors, radius, size, space, type as typeTokens } from '../../src/theme/tokens';
 import { hapticSaved, hapticWarning } from '../../src/ui/haptics';
 
@@ -55,8 +63,9 @@ interface Pickers {
   editLabel: Editor;
 }
 interface Committed {
-  ids: number[];
-  scope: Scope;
+  undo: ReviewUndo;
+  /** For the done-state tally: how many rows went to each scope. */
+  counts: Record<Scope, number>;
 }
 /** One line in the action bar: what was just saved, or a warning. */
 type Notice = { tone: 'good' | 'warn'; text: string } | null;
@@ -73,9 +82,13 @@ export default function ReviewScreen() {
   const [labelNames, setLabelNames] = useState<Set<string>>(new Set());
   const [notice, setNotice] = useState<Notice>(null);
   const [warnedFor, setWarnedFor] = useState<'mine' | 'ours' | null>(null);
+  // Pre-filled rows whose pill was tapped: id → the flipped scope.
+  const [flips, setFlips] = useState<Map<number, Scope>>(new Map());
+  const [sorted, setSorted] = useState<AutoSortedRow[]>([]);
 
   const reload = useCallback(() => {
     setRows(listUnreviewed());
+    setSorted(listAutoSorted());
     setReviewed(countReviewed());
     setCategories(listCategories());
     setLabels(listLabels());
@@ -83,22 +96,24 @@ export default function ReviewScreen() {
 
   useFocusEffect(reload);
 
-  const { small, needsYou } = useMemo(() => splitReviewQueue(rows, pulledOut), [rows, pulledOut]);
+  const { prefilled, small, needsYou } = useMemo(() => splitReviewQueue(rows, pulledOut), [rows, pulledOut]);
   const total = reviewed + rows.length;
 
   // One thing on screen at a time, so the fixed action bar always means "this".
   // Single spends come first: they're the bigger amounts where the details
   // (payee, date, note) decide Mine or Ours. The small-payments batch is the
   // quick mop-up at the end.
-  const step = reviewStep(small.length, needsYou.length);
+  // Pre-filled from last time comes first: one "Accept all" clears most rows.
+  const step = reviewStep(small.length, needsYou.length, prefilled.length);
   const current = step === 'card' ? needsYou[0] : null;
-  const itemKey = step === 'batch' ? 'batch' : current ? `row-${current.id}` : 'done';
+  const itemKey = step === 'batch' || step === 'prefilled' ? step : current ? `row-${current.id}` : 'done';
 
   const [shownKey, setShownKey] = useState(itemKey);
   if (shownKey !== itemKey) {
-    // New item on screen: batch defaults to "Daily spends", single cards start empty.
+    // New item on screen: batch defaults to "Daily spends"; a single card
+    // starts with the category the classifier pre-set (Fees, Fuel) or none.
     setShownKey(itemKey);
-    setCategoryName(itemKey === 'batch' ? 'Daily spends' : null);
+    setCategoryName(itemKey === 'batch' ? 'Daily spends' : (current?.categoryName ?? null));
     setLabelNames(new Set());
     setWarnedFor(null);
   }
@@ -109,12 +124,43 @@ export default function ReviewScreen() {
     if (notice?.tone === 'warn') setNotice(null);
   }
 
-  function commit(ids: number[], scope: Scope, message: string) {
-    const categoryId = categories.find((c) => c.name === categoryName)?.id ?? null;
-    commitReview(ids, scope, categoryId, scope === 'ignore' ? [] : labelIdsFor(labels, labelNames));
-    setHistory((h) => [...h, { ids, scope }]);
+  function saved(undo: ReviewUndo, counts: Partial<Record<Scope, number>>, message: string) {
+    setHistory((h) => [...h, { undo, counts: { mine: 0, ours: 0, ignore: 0, ...counts } }]);
     setNotice({ tone: 'good', text: message });
     hapticSaved();
+    reload();
+  }
+
+  /** Batch: no merchant memory (one-off QR payees). Single card: remember the merchant. */
+  function commit(ids: number[], scope: Scope, message: string, remember: boolean) {
+    const categoryId = categories.find((c) => c.name === categoryName)?.id ?? null;
+    const undo = commitReview(ids, scope, categoryId, scope === 'ignore' ? [] : labelIdsFor(labels, labelNames), {
+      remember,
+    });
+    saved(undo, { [scope]: ids.length }, message);
+  }
+
+  function acceptAll() {
+    const items = prefilled.map((r) => {
+      const scope = flips.get(r.id) ?? r.remembered!.scope;
+      return { id: r.id, scope, categoryId: r.remembered!.categoryId, flipped: flips.has(r.id) };
+    });
+    const counts: Record<Scope, number> = { mine: 0, ours: 0, ignore: 0 };
+    for (const i of items) counts[i.scope]++;
+    const undo = acceptPrefilled(items);
+    setFlips(new Map());
+    saved(undo, counts, '✓ Accepted. Changed your mind? Undo brings them back.');
+  }
+
+  function flip(row: ReviewRow) {
+    const next = new Map(flips);
+    next.set(row.id, flipScope(flips.get(row.id) ?? row.remembered!.scope));
+    setFlips(next);
+  }
+
+  function reviewIt(id: number) {
+    sendToReview(id);
+    setNotice({ tone: 'good', text: 'Moved to review. It will come up as a card.' });
     reload();
   }
 
@@ -123,7 +169,8 @@ export default function ReviewScreen() {
       commit(
         small.map((r) => r.id),
         scope,
-        confirmationText({ count: small.length }, scope, categoryName)
+        confirmationText({ count: small.length }, scope, categoryName),
+        false
       );
     } else if (current) {
       if (shouldWarnNoCategory(scope, categoryName, warnedFor)) {
@@ -133,14 +180,14 @@ export default function ReviewScreen() {
         return;
       }
       const payee = parseNarration(current.description).payee;
-      commit([current.id], scope, confirmationText({ payee }, scope, scope === 'ignore' ? null : categoryName));
+      commit([current.id], scope, confirmationText({ payee }, scope, scope === 'ignore' ? null : categoryName), true);
     }
   }
 
   function undo() {
     const last = history[history.length - 1];
     if (!last) return;
-    undoReview(last.ids);
+    undoReview(last.undo);
     setHistory((h) => h.slice(0, -1));
     setNotice({ tone: 'good', text: '↩ Undone' });
     reload();
@@ -194,7 +241,11 @@ export default function ReviewScreen() {
   };
 
   const tally = { mine: 0, ours: 0, ignore: 0 };
-  for (const h of history) tally[h.scope] += h.ids.length;
+  for (const h of history) {
+    tally.mine += h.counts.mine;
+    tally.ours += h.counts.ours;
+    tally.ignore += h.counts.ignore;
+  }
 
   if (total === 0) {
     return (
@@ -224,7 +275,15 @@ export default function ReviewScreen() {
       bottomInset={false}
       scrollKey={itemKey}
       footer={
-        step === 'done' ? undefined : (
+        step === 'done' ? undefined : step === 'prefilled' ? (
+          <AcceptBar
+            count={prefilled.length}
+            notice={notice}
+            canUndo={history.length > 0}
+            onAccept={acceptAll}
+            onUndo={undo}
+          />
+        ) : (
           <ActionBar
             prompt={step === 'batch' ? `Tag all ${small.length} small payments as` : null}
             notice={notice}
@@ -239,6 +298,10 @@ export default function ReviewScreen() {
         )
       }
     >
+      {step !== 'done' && sorted.length > 0 ? <SortedBanner rows={sorted} onReviewIt={reviewIt} /> : null}
+
+      {step === 'prefilled' ? <PrefilledList rows={prefilled} flips={flips} onFlip={flip} /> : null}
+
       {step === 'batch' ? (
         <SmallBatch rows={small} onPullOut={(id) => setPulledOut((s) => new Set(s).add(id))}>
           {choices}
@@ -343,6 +406,156 @@ function ActionBar({
 }
 
 // ------------------------------------------------------------------
+// Pre-filled from last time (screens.md §4 item 4)
+// ------------------------------------------------------------------
+
+const SCOPE_WORD: Record<Scope, string> = { mine: 'Mine', ours: 'Ours', ignore: 'Ignore' };
+
+function PrefilledList({
+  rows,
+  flips,
+  onFlip,
+}: {
+  rows: ReviewRow[];
+  flips: ReadonlyMap<number, Scope>;
+  onFlip: (row: ReviewRow) => void;
+}) {
+  return (
+    <View style={styles.needsYou}>
+      <View>
+        <Text style={styles.overline}>Pre-filled from last time · {rows.length}</Text>
+        <Text style={styles.caption}>tap a tag to flip it</Text>
+      </View>
+      <Card variant="list">
+        {rows.map((row, index) => {
+          const scope = flips.get(row.id) ?? row.remembered!.scope;
+          const payee = parseNarration(row.description).payee;
+          return (
+            <Row
+              key={row.id}
+              title={payee}
+              subtitle={prefilledSubtitle(row, scope)}
+              divider={index < rows.length - 1}
+              right={
+                <View style={styles.rowRight}>
+                  <MoneyText paise={row.amountPaise} style={styles.rowAmount} />
+                  <ScopePill
+                    scope={scope}
+                    onPress={() => onFlip(row)}
+                    accessibilityLabel={`${payee}: ${SCOPE_WORD[scope]}. Tap to switch to ${SCOPE_WORD[flipScope(scope)]}`}
+                  />
+                </View>
+              }
+            />
+          );
+        })}
+      </Card>
+    </View>
+  );
+}
+
+function AcceptBar({
+  count,
+  notice,
+  canUndo,
+  onAccept,
+  onUndo,
+}: {
+  count: number;
+  notice: Notice;
+  canUndo: boolean;
+  onAccept: () => void;
+  onUndo: () => void;
+}) {
+  return (
+    <View style={styles.actionBar}>
+      {notice ? (
+        <View style={[styles.notice, styles.noticeGood]} accessibilityLiveRegion="polite" testID="review-notice">
+          <Text style={[styles.small, styles.noticeGoodText]}>{notice.text}</Text>
+        </View>
+      ) : null}
+      <Button label={`Accept all ${count}`} onPress={onAccept} />
+      <View style={styles.footerRow}>
+        <Pressable
+          onPress={onUndo}
+          disabled={!canUndo}
+          style={styles.textButton}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !canUndo }}
+        >
+          <Text style={[styles.link, !canUndo && styles.disabled]}>← Undo</Text>
+        </Pressable>
+        <Text style={[styles.caption, styles.flex, styles.center]}>Mine stays on this phone · Ours is shared</Text>
+        <View style={styles.textButton} />
+      </View>
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------
+// Sorted for you (screens.md §4 item 2): what the classifier kept out of
+// review, with a way to send any row back if it guessed wrong.
+// ------------------------------------------------------------------
+
+function SortedBanner({ rows, onReviewIt }: { rows: AutoSortedRow[]; onReviewIt: (id: number) => void }) {
+  const [open, setOpen] = useState(false);
+  const [openLine, setOpenLine] = useState<SortedLine['group'] | null>(null);
+  const { total, lines } = summariseSorted(rows);
+
+  return (
+    <View>
+      <Pressable
+        onPress={() => setOpen(!open)}
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityHint="Shows what was sorted"
+      >
+        <Banner tone="good" body={`${sortedBannerTitle(total)} · ${open ? 'hide' : 'see what'}`} />
+      </Pressable>
+      {open ? (
+        <Card variant="list">
+          {lines.map((line, index) => (
+            <View key={line.group}>
+              <Row
+                title={line.text}
+                subtitle={openLine === line.group ? 'Tap a row’s “Review it” if we got it wrong' : undefined}
+                onPress={() => setOpenLine(openLine === line.group ? null : line.group)}
+                divider={index < lines.length - 1 || openLine === line.group}
+              />
+              {openLine === line.group
+                ? line.rows.map((row) => {
+                    const payee = parseNarration(row.description).payee;
+                    return (
+                      <Row
+                        key={row.id}
+                        title={payee}
+                        subtitle={`${formatShortDate(row.date)} · ${row.accountName}`}
+                        right={
+                          <View style={styles.rowRight}>
+                            <MoneyText paise={row.amountPaise} style={styles.rowAmount} />
+                            <Pressable
+                              onPress={() => onReviewIt(row.id)}
+                              style={styles.textButton}
+                              accessibilityRole="button"
+                              accessibilityLabel={`Review ${payee} myself`}
+                            >
+                              <Text style={styles.link}>Review it</Text>
+                            </Pressable>
+                          </View>
+                        }
+                      />
+                    );
+                  })
+                : null}
+            </View>
+          ))}
+        </Card>
+      ) : null}
+    </View>
+  );
+}
+
+// ------------------------------------------------------------------
 // Small payments batch (screens.md §4 item 3)
 // ------------------------------------------------------------------
 
@@ -416,6 +629,7 @@ function NeedsYouCard({
   children: React.ReactNode;
 }) {
   const parsed = parseNarration(row.description);
+  const hint = hintFor(row);
   const [showRaw, setShowRaw] = useState(false);
 
   return (
@@ -427,7 +641,7 @@ function NeedsYouCard({
           <MoneyText paise={row.amountPaise} style={styles.payee} />
         </View>
         <Text style={styles.muted}>
-          {formatShortDate(row.date)} · {row.accountName} · {parsed.channelLabel}
+          {formatShortDate(row.date)} · {row.accountName} · {row.direction === 'credit' ? 'Refund' : parsed.channelLabel}
         </Text>
 
         {parsed.note ? (
@@ -436,8 +650,8 @@ function NeedsYouCard({
           </View>
         ) : null}
 
-        <View style={styles.box}>
-          <Text style={styles.small}>New merchant, nothing remembered yet. Pick once and it sticks.</Text>
+        <View style={[styles.box, hint.tone === 'mine' && styles.boxMine, hint.tone === 'ours' && styles.boxOurs]}>
+          <Text style={styles.small}>{hint.text}</Text>
         </View>
 
         <Pressable
@@ -735,6 +949,8 @@ const styles = StyleSheet.create({
     padding: space.m,
     marginTop: space.s,
   },
+  boxMine: { backgroundColor: colors.mineTint },
+  boxOurs: { backgroundColor: colors.oursTint },
   disclosure: { minHeight: size.touch, justifyContent: 'center' },
   raw: { ...typeTokens.caption, color: colors.inkMuted },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: space.s, marginVertical: space.s },

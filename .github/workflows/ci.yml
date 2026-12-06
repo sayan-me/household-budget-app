@@ -1,0 +1,47 @@
+name: CI
+
+# Runs the same checks AGENTS.md asks for before every commit, on every push
+# and pull request, so a red test can't slip into main unnoticed.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node version comes from .nvmrc (pdf.js needs Promise.withResolvers, Node 22+).
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tests (UTC)
+        run: npm test -- --ci
+
+      # Same suite in India's time zone: catches date bugs that only show up in IST.
+      - name: Tests (Asia/Kolkata)
+        run: npm run test:ist -- --ci
+
+      # The PDF reader HTML bundled into the app must still parse the fixtures.
+      - name: Verify inlined PDF reader
+        run: |
+          npm run -s verify:pdf-reader -- fixtures/statements/hdfc_card_sample.pdf > /dev/null
+          npm run -s verify:pdf-reader -- fixtures/statements/hdfc_card_sample_locked.pdf test1234 > /dev/null

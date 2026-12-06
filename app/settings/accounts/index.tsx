@@ -1,15 +1,19 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
 
-import { Button, Card, Row, Screen, Switch } from '../../../src/components';
+import { Banner, Button, Card, Row, Screen, Switch } from '../../../src/components';
 import { getDb } from '../../../src/db';
 import { accounts } from '../../../src/db/schema';
+import { reclassifyUnreviewed } from '../../../src/import/persist';
 import { eq } from 'drizzle-orm';
 
 type Account = typeof accounts.$inferSelect;
 
 export default function AccountsScreen() {
   const [rows, setRows] = useState<Account[]>([]);
+  // After the EMI switch changes, offer to re-sort rows already imported
+  // (screens.md §9 "Done when"). Future imports use the new setting anyway.
+  const [resort, setResort] = useState<{ account: Account } | { done: number } | null>(null);
 
   const refresh = useCallback(() => {
     setRows(getDb().select().from(accounts).all());
@@ -23,7 +27,12 @@ export default function AccountsScreen() {
 
   function toggleEmi(account: Account, value: boolean) {
     getDb().update(accounts).set({ isEmiAccount: value }).where(eq(accounts.id, account.id)).run();
+    setResort({ account });
     refresh();
+  }
+
+  function resortRows(account: Account) {
+    setResort({ done: reclassifyUnreviewed(account.id) });
   }
 
   return (
@@ -45,6 +54,19 @@ export default function AccountsScreen() {
           />
         ))}
       </Card>
+      {resort && 'account' in resort ? (
+        <Card>
+          <Banner tone="neutral" body="Re-sort this month's rows? Only rows you haven't reviewed yet change." />
+          <Button label="Re-sort rows" onPress={() => resortRows(resort.account)} />
+          <Button variant="link" label="Not now" onPress={() => setResort(null)} />
+        </Card>
+      ) : null}
+      {resort && 'done' in resort ? (
+        <Banner
+          tone="good"
+          body={`✓ Re-sorted. ${resort.done} ${resort.done === 1 ? 'row' : 'rows'} changed.`}
+        />
+      ) : null}
       <Button variant="secondary" label="+ Add account or card" onPress={() => router.push('/settings/accounts/new')} />
     </Screen>
   );

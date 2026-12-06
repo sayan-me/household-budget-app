@@ -1,6 +1,9 @@
 import {
   confirmationText,
+  flipScope,
   formatShortDate,
+  hintFor,
+  prefilledSubtitle,
   reviewStep,
   shouldWarnNoCategory,
   splitReviewQueue,
@@ -82,5 +85,81 @@ describe('shouldWarnNoCategory (regression: spends saved with no category, silen
   it('no warning with a category, or for Ignore', () => {
     expect(shouldWarnNoCategory('ours', 'Fuel', null)).toBe(false);
     expect(shouldWarnNoCategory('ignore', null, null)).toBe(false);
+  });
+});
+
+describe('merchant memory in the queue (M3)', () => {
+  const remembered = { scope: 'ours' as const, categoryId: 1, categoryName: 'Groceries' };
+
+  it('a remembered merchant goes to Pre-filled at any amount, even under ₹200', () => {
+    const q = splitReviewQueue([{ ...row(1, 5000), remembered }, { ...row(2, 50000), remembered }, row(3, 5000)]);
+    expect(q.prefilled.map((r) => r.id)).toEqual([1, 2]);
+    expect(q.small.map((r) => r.id)).toEqual([3]);
+    expect(q.needsYou).toEqual([]);
+  });
+
+  it('cash, refunds and card EMI never go into the small batch', () => {
+    const q = splitReviewQueue([
+      { ...row(1, 5000), kind: 'cash' },
+      { ...row(2, 5000), kind: 'refund', direction: 'credit' },
+      { ...row(3, 5000), kind: 'card_emi' },
+    ]);
+    expect(q.small).toEqual([]);
+    expect(q.needsYou.map((r) => r.id)).toEqual([1, 2, 3]);
+  });
+
+  it('a small fee the classifier pre-set as Fees is not swept into the batch', () => {
+    const q = splitReviewQueue([{ ...row(1, 7421), categoryName: 'Fees' }]);
+    expect(q.small).toEqual([]);
+    expect(q.needsYou.map((r) => r.id)).toEqual([1]);
+  });
+
+  it('Pre-filled comes first: one tap clears most of the month', () => {
+    expect(reviewStep(222, 185, 40)).toBe('prefilled');
+    expect(reviewStep(222, 185, 0)).toBe('card');
+  });
+
+  it('flipScope: Mine ↔ Ours, an ignored merchant flips to Mine', () => {
+    expect(flipScope('ours')).toBe('mine');
+    expect(flipScope('mine')).toBe('ours');
+    expect(flipScope('ignore')).toBe('mine');
+  });
+
+  it('prefilledSubtitle shows date and remembered category', () => {
+    expect(prefilledSubtitle({ ...row(1, 5000), remembered }, 'ours')).toBe('Thu 3 Sep · Groceries');
+    expect(prefilledSubtitle({ ...row(1, 5000), remembered: { ...remembered, scope: 'ignore' } }, 'ignore')).toBe(
+      'Thu 3 Sep · Ignored last time'
+    );
+  });
+});
+
+describe('hintFor (screens.md §4 hint box copy)', () => {
+  it('remembered merchant, tinted with its scope', () => {
+    expect(hintFor({ ...row(1, 5000), remembered: { scope: 'mine', categoryId: 2, categoryName: 'Eating out' } })).toEqual({
+      tone: 'mine',
+      text: 'Remembered from last time: Mine · Eating out',
+    });
+  });
+
+  it('new merchant', () => {
+    expect(hintFor({ ...row(1, 50000), merchantKey: 'shop@ybl' }).text).toBe(
+      'New merchant, nothing remembered yet. Pick once and it sticks.'
+    );
+  });
+
+  it('UPI to a person (phone-number VPA)', () => {
+    expect(hintFor({ ...row(1, 50000), merchantKey: '9800011122@ybl' }).text).toBe(
+      'Payment to a person. Could be a vendor or a friend.'
+    );
+  });
+
+  it('ATM cash', () => {
+    expect(hintFor({ ...row(1, 200000), kind: 'cash' }).text).toBe('Cash withdrawal. Pick what the cash was mostly for.');
+  });
+
+  it('unmatched refund', () => {
+    expect(hintFor({ ...row(1, 50000), kind: 'refund', direction: 'credit' }).text).toBe(
+      "Refund we couldn't match to a purchase. Which category should it reduce?"
+    );
   });
 });

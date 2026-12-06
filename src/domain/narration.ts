@@ -15,7 +15,7 @@
 //   <account>- RD INSTALLMENT-SEP 2026             recurring deposit
 //   card PDF rows: ZOMATOGURGAON, NETFLIXMUMBAI    merchant glued to city
 
-import { stripRefsAndCity } from './merchantKey';
+import { stripRefsAndCity } from './cities';
 
 export type Channel =
   | 'upi'
@@ -89,6 +89,20 @@ function sentenceCase(text: string): string {
 const isHandle = (seg: string) => seg.includes('@');
 const isMaskedAccount = (seg: string) => /^X{4,}\d*$/i.test(seg.trim());
 const isIfsc = (seg: string) => /^[A-Z]{4}0[A-Z0-9]{6}$/i.test(seg.trim());
+
+/**
+ * The raw payee name and handle (VPA, or masked account number) of a UPI
+ * narration, or null when it isn't UPI. The payee name can itself contain "-",
+ * so this anchors on the handle rather than splitting at fixed positions.
+ */
+export function splitUpi(description: string): { payee: string; handle: string | null } | null {
+  const m = description.trim().match(/^UPI-(.*)$/i);
+  if (!m) return null;
+  const segs = m[1].split('-');
+  const anchor = segs.findIndex((s) => isHandle(s) || isMaskedAccount(s));
+  if (anchor < 0) return { payee: (segs[0] ?? '').trim(), handle: null };
+  return { payee: segs.slice(0, anchor).join('-').trim(), handle: segs[anchor].trim() };
+}
 
 function parseUpi(rest: string): ParsedNarration {
   const segs = rest.split('-');

@@ -1,48 +1,124 @@
 // Pure helpers for the Review screen (screens.md §4). No React, no DB.
 
+export type Scope = 'mine' | 'ours' | 'ignore';
+
+/** What merchant memory says about this row's merchant (merchant_rules). */
+export interface Remembered {
+  scope: Scope;
+  categoryId: number | null;
+  categoryName: string | null;
+}
+
 export interface ReviewRow {
   id: number;
   date: string; // ISO yyyy-mm-dd
   amountPaise: number;
   description: string;
   accountName: string;
+  /** Optional so older callers and fakes keep working; the db layer always fills them. */
+  direction?: 'debit' | 'credit';
+  kind?: 'spend' | 'card_emi' | 'cash' | 'refund';
+  merchantKey?: string | null;
+  /** A category the classifier pre-set (Fees, Fuel), shown selected on the card. */
+  categoryName?: string | null;
+  remembered?: Remembered | null;
 }
 
 /** Default small-payment limit: ₹200 (screens.md §4, editable in Settings later). */
 export const SMALL_PAYMENT_LIMIT_PAISE = 20000;
 
 /**
- * Splits unreviewed spends into the small-payments batch and the one-at-a-time
- * "Needs you" cards. Rows the person pulled out of the batch go to Needs you.
- * Merchant memory (pre-filled section) isn't built yet, so nothing is excluded
- * for having a remembered merchant.
+ * Splits unreviewed rows three ways (screens.md §4):
+ * - prefilled: the merchant is remembered (merchant_rules), any amount;
+ * - small: debits up to the limit with NO memory and no pre-set category (the batch);
+ * - needsYou: everything else, one card at a time.
+ * Rows the person pulled out of the batch go to Needs you.
  */
 export function splitReviewQueue(
   rows: ReviewRow[],
   pulledOut: ReadonlySet<number> = new Set(),
   limitPaise: number = SMALL_PAYMENT_LIMIT_PAISE
-): { small: ReviewRow[]; needsYou: ReviewRow[] } {
+): { prefilled: ReviewRow[]; small: ReviewRow[]; needsYou: ReviewRow[] } {
+  const prefilled: ReviewRow[] = [];
   const small: ReviewRow[] = [];
   const needsYou: ReviewRow[] = [];
   for (const row of rows) {
-    if (row.amountPaise <= limitPaise && !pulledOut.has(row.id)) small.push(row);
-    else needsYou.push(row);
+    if (row.remembered) prefilled.push(row);
+    else if (
+      row.amountPaise <= limitPaise &&
+      row.direction !== 'credit' &&
+      (row.kind ?? 'spend') === 'spend' &&
+      // A row the classifier pre-set (an IGST fee → Fees) keeps its own
+      // category instead of being swept into the batch as "Daily spends".
+      !row.categoryName &&
+      !pulledOut.has(row.id)
+    ) {
+      small.push(row);
+    } else needsYou.push(row);
   }
-  return { small, needsYou };
+  return { prefilled, small, needsYou };
 }
 
-export type ReviewStep = 'card' | 'batch' | 'done';
+export type ReviewStep = 'prefilled' | 'card' | 'batch' | 'done';
 
 /**
- * What the Review screen shows next. Single spends come before the
- * small-payments batch: they're the larger amounts, where the payee, date and
- * note decide Mine or Ours, and putting the batch first hid all of that
- * (owner feedback, 5 Dec 2026).
+ * What the Review screen shows next:
+ * 1. Pre-filled from last time: one tap ("Accept all") clears most rows.
+ * 2. Single spends: the larger amounts, where the payee, date and note decide
+ *    Mine or Ours. Putting the batch first hid all of that (owner feedback,
+ *    5 Dec 2026).
+ * 3. The small-payments batch, as the quick mop-up.
  */
-export function reviewStep(smallCount: number, needsYouCount: number): ReviewStep {
+export function reviewStep(smallCount: number, needsYouCount: number, prefilledCount = 0): ReviewStep {
+  if (prefilledCount > 0) return 'prefilled';
   if (needsYouCount > 0) return 'card';
   if (smallCount > 0) return 'batch';
   return 'done';
+}
+
+const SCOPE_NAME = { mine: 'Mine', ours: 'Ours', ignore: 'Ignore' } as const;
+
+/** Tapping a pre-filled row's pill flips Mine ↔ Ours; an ignored merchant flips to Mine. */
+export function flipScope(scope: Scope): Scope {
+  return scope === 'ours' ? 'mine' : scope === 'mine' ? 'ours' : 'mine';
+}
+
+/** A 10-digit phone number before the "@" means the VPA is a person, not a shop. */
+function isPersonVpa(key: string | null | undefined): boolean {
+  return !!key && (/^\d{10}@/.test(key) || key.startsWith('acct ••'));
+}
+
+export interface Hint {
+  tone: 'mine' | 'ours' | 'neutral';
+  text: string;
+}
+
+/** The hint box on a Needs-you card (screens.md §4 "Copy (hint box)"). */
+export function hintFor(row: ReviewRow): Hint {
+  if (row.remembered && row.remembered.scope !== 'ignore') {
+    const category = row.remembered.categoryName ? ` · ${row.remembered.categoryName}` : '';
+    return {
+      tone: row.remembered.scope,
+      text: `Remembered from last time: ${SCOPE_NAME[row.remembered.scope]}${category}`,
+    };
+  }
+  if (row.kind === 'refund' || row.direction === 'credit') {
+    return { tone: 'neutral', text: "Refund we couldn't match to a purchase. Which category should it reduce?" };
+  }
+  if (row.kind === 'cash') return { tone: 'neutral', text: 'Cash withdrawal. Pick what the cash was mostly for.' };
+  if (isPersonVpa(row.merchantKey)) {
+    return { tone: 'neutral', text: 'Payment to a person. Could be a vendor or a friend.' };
+  }
+  return { tone: 'neutral', text: 'New merchant, nothing remembered yet. Pick once and it sticks.' };
+}
+
+/**
+ * The "{date} · {category}" sub-line of a pre-filled row. An ignored merchant
+ * says so instead of a category.
+ */
+export function prefilledSubtitle(row: ReviewRow, scope: Scope): string {
+  const what = scope === 'ignore' ? 'Ignored last time' : (row.remembered?.categoryName ?? 'Other');
+  return `${formatShortDate(row.date)} · ${what}`;
 }
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

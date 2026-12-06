@@ -317,9 +317,11 @@ export function ScopeButton({ scope, suggested, onPress }: ScopeButtonProps) {
 interface ScopePillProps {
   scope: 'mine' | 'ours' | 'ignore';
   onPress?: () => void;
+  /** Spoken instead of the plain label, e.g. "Ours. Tap to switch to Mine". */
+  accessibilityLabel?: string;
 }
 
-export function ScopePill({ scope, onPress }: ScopePillProps) {
+export function ScopePill({ scope, onPress, accessibilityLabel }: ScopePillProps) {
   const palette = scopeColors[scope];
   const label = scope === 'ignore' ? 'Ignore' : scope === 'mine' ? 'Mine' : 'Ours';
 
@@ -327,9 +329,11 @@ export function ScopePill({ scope, onPress }: ScopePillProps) {
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      // A tappable pill is small to look at, so its touch area is grown to 44 pt (AGENTS.md rule 8).
+      hitSlop={onPress ? { top: 10, bottom: 10, left: 4, right: 4 } : undefined}
       style={[styles.scopePill, { backgroundColor: palette.tint }]}
       accessibilityRole={onPress ? 'button' : 'text'}
-      accessibilityLabel={label}
+      accessibilityLabel={accessibilityLabel ?? label}
     >
       <Text style={[styles.scopePillLabel, { color: palette.ink }]}>{label}</Text>
     </Pressable>
