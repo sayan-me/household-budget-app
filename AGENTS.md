@@ -30,6 +30,7 @@ If the docs disagree: `screens.md` > `logic.md` > wireframes. If something is ge
 | Encryption | `tweetnacl` secretbox with the household key; Supabase only ever stores ciphertext |
 | State | SQLite is the source of truth; Zustand only for UI state |
 | Notifications | `expo-notifications` (local only) |
+| Haptics | `expo-haptics` (owner-approved 6 Dec 2026) |
 | Fonts / icons | `@expo-google-fonts/inter`, `lucide-react-native` |
 | Tests | Jest + `@testing-library/react-native`; pure logic tested without React |
 | Builds | EAS Build → TestFlight + Play internal testing |

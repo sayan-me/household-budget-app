@@ -28,6 +28,7 @@ import {
   type ReviewRow,
 } from '../../src/domain/review';
 import { colors, radius, size, space, type as typeTokens } from '../../src/theme/tokens';
+import { hapticSaved, hapticWarning } from '../../src/ui/haptics';
 
 type Scope = 'mine' | 'ours' | 'ignore';
 type Category = { id: number; name: string };
@@ -100,6 +101,7 @@ export default function ReviewScreen() {
     commitReview(ids, scope, categoryId, scope === 'ignore' ? [] : labelIdsFor(labels, labelNames));
     setHistory((h) => [...h, { ids, scope }]);
     setNotice({ tone: 'good', text: message });
+    hapticSaved();
     reload();
   }
 
@@ -114,6 +116,7 @@ export default function ReviewScreen() {
       if (shouldWarnNoCategory(scope, categoryName, warnedFor)) {
         setWarnedFor(scope as 'mine' | 'ours');
         setNotice({ tone: 'warn', text: NO_CATEGORY_WARNING });
+        hapticWarning();
         return;
       }
       const payee = parseNarration(current.description).payee;

@@ -19,6 +19,13 @@ jest.mock('expo-router', () => {
   };
 });
 
+jest.mock('expo-haptics', () => ({
+  impactAsync: jest.fn(() => Promise.resolve()),
+  notificationAsync: jest.fn(() => Promise.resolve()),
+  ImpactFeedbackStyle: { Light: 'light' },
+  NotificationFeedbackType: { Warning: 'warning' },
+}));
+
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
@@ -63,6 +70,8 @@ jest.mock('../src/db/review', () => ({
   }),
 }));
 
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const haptics = require('expo-haptics') as Record<string, jest.Mock>;
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const db = require('../src/db/review') as Record<string, jest.Mock>;
 
@@ -288,6 +297,24 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
     expect(db.commitReview).toHaveBeenCalledTimes(1);
     expect(view.getByTestId('review-notice')).toHaveTextContent('✓ 6 tagged as Ours · Daily spends');
+  });
+
+  it('a save gives a light tap; the no-category warning gives a warning buzz', async () => {
+    // Owner asked for haptic feedback on Mine/Ours (6 Dec 2026).
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(haptics.notificationAsync).toHaveBeenCalledWith('warning');
+    expect(haptics.impactAsync).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(haptics.impactAsync).toHaveBeenCalledWith('light');
+  });
+
+  it('a device without haptics still saves the spend', async () => {
+    haptics.impactAsync.mockImplementationOnce(() => Promise.reject(new Error('not available')));
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'ignore', null, []);
+    expect(view.getByText('Ramesh Kumar')).toBeTruthy();
   });
 
   it('empty state points to Import', async () => {
