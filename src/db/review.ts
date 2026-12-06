@@ -1,12 +1,13 @@
 // Queries behind the Review screen (screens.md §4). Kept thin: the screen
 // decides what to show, these only read and write rows.
 
-import { and, eq, gte, inArray, isNotNull, isNull, notInArray, or } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, notInArray, or, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 
 import { getDb } from './index';
 import { accounts, categories, labels, loans, merchantRules, transactionLabels, transactions } from './schema';
 import { FALLBACK_CATEGORY } from '../domain/categories';
+import { notifyLocalChange } from './changes';
 import type { AutoSortedRow } from '../domain/sorted';
 import type { ReviewRow, Scope } from '../domain/review';
 
@@ -103,6 +104,17 @@ export function addLabel(name: string): { id: number; name: string } {
 /** Renames in place. Spends point at the id, so every one already using it shows the new name. */
 export function renameCategory(id: number, name: string): void {
   getDb().update(categories).set({ name }).where(eq(categories.id, id)).run();
+  touchOurs(eq(transactions.categoryId, id));
+}
+
+/** Ours rows whose shared copy shows a changed name get re-sent. */
+function touchOurs(where: SQL | undefined) {
+  getDb()
+    .update(transactions)
+    .set({ updatedAt: new Date().toISOString() })
+    .where(and(eq(transactions.scope, 'ours'), where))
+    .run();
+  notifyLocalChange();
 }
 
 /** Deletes a category; its spends and remembered merchants move to "Other". */
@@ -110,19 +122,36 @@ export function deleteCategory(id: number): void {
   const db = getDb();
   const other = db.select().from(categories).where(eq(categories.name, FALLBACK_CATEGORY)).get();
   if (!other || other.id === id) throw new Error(`“${FALLBACK_CATEGORY}” can't be deleted.`);
+  const now = new Date().toISOString();
   db.transaction((tx) => {
+    tx.update(transactions)
+      .set({ updatedAt: now })
+      .where(and(eq(transactions.categoryId, id), eq(transactions.scope, 'ours')))
+      .run();
     tx.update(transactions).set({ categoryId: other.id }).where(eq(transactions.categoryId, id)).run();
     tx.update(merchantRules).set({ categoryId: other.id }).where(eq(merchantRules.categoryId, id)).run();
     tx.delete(categories).where(eq(categories.id, id)).run();
   });
+  notifyLocalChange();
 }
+
+const withLabel = (id: number) =>
+  inArray(
+    transactions.id,
+    getDb()
+      .select({ id: transactionLabels.transactionId })
+      .from(transactionLabels)
+      .where(eq(transactionLabels.labelId, id))
+  );
 
 export function renameLabel(id: number, name: string): void {
   getDb().update(labels).set({ name }).where(eq(labels.id, id)).run();
+  touchOurs(withLabel(id));
 }
 
 /** Deletes a label and takes it off every spend. */
 export function deleteLabel(id: number): void {
+  touchOurs(withLabel(id));
   getDb().transaction((tx) => {
     tx.delete(transactionLabels).where(eq(transactionLabels.labelId, id)).run();
     tx.delete(labels).where(eq(labels.id, id)).run();
@@ -194,7 +223,7 @@ function commitEach(
     for (const item of items) {
       const category = item.scope === 'ignore' ? null : (item.categoryId ?? other);
       tx.update(transactions)
-        .set({ scope: item.scope, categoryId: category, reviewedAt: now })
+        .set({ scope: item.scope, categoryId: category, reviewedAt: now, updatedAt: now })
         .where(eq(transactions.id, item.id))
         .run();
       for (const labelId of item.scope === 'ignore' ? [] : labelIds) {
@@ -214,6 +243,7 @@ function commitEach(
         .run();
     }
   });
+  notifyLocalChange();
   return undo;
 }
 
@@ -227,11 +257,14 @@ export function undoReview(undo: ReviewUndo | number[]): void {
   if (u.ids.length === 0) return;
   const db = getDb();
   const categoryOf = new Map(u.categoryBefore.map((c) => [c.id, c.categoryId]));
+  const now = new Date().toISOString();
   db.transaction((tx) => {
     tx.delete(transactionLabels).where(inArray(transactionLabels.transactionId, u.ids)).run();
     for (const id of u.ids) {
       tx.update(transactions)
-        .set({ scope: null, categoryId: categoryOf.get(id) ?? null, reviewedAt: null })
+        // updatedAt moves too: if this row was already shared as Ours, the
+        // partner's phone must get a deletion.
+        .set({ scope: null, categoryId: categoryOf.get(id) ?? null, reviewedAt: null, updatedAt: now })
         .where(eq(transactions.id, id))
         .run();
     }
@@ -246,6 +279,7 @@ export function undoReview(undo: ReviewUndo | number[]): void {
       }
     }
   });
+  notifyLocalChange();
 }
 
 // ---------------------------------------------------------------------------

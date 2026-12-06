@@ -122,3 +122,23 @@ Still open:
 - Small-payment limit is fixed at ₹200 (Settings editor later).
 
 Next: M4 · Household sync.
+
+## M4 · Household sync — DONE with a mock server (6 Dec 2026; real Supabase and sign-in need the owner)
+
+- `src/sync/crypto.ts`: household key (32 random bytes), `seal`/`open` with tweetnacl secretbox, fresh nonce per item.
+- `src/sync/code.ts`: `moneydate:v1:<household_id>:<base64url key>`; anything else → "That isn't a Money Date code."
+- `src/sync/payload.ts`: builds sync items. **Mine can't be serialised**: `oursTxnItem`/`oursLoanItem` throw `MineDataError` for anything not Ours; `payload.test.ts` is the hard-rule test. Raw bank text never leaves the phone.
+- `src/sync/engine.ts` + `localStore.ts`: push (outbox → encrypt → server), pull (cursor → decrypt → `shared_cache`, last write wins), tombstones, one-allocation-per-month check. `engine.test.ts`: two phones on real SQLite through `MemoryServer`.
+- `src/sync/runtime.ts`: starts on launch and after pairing; push on change (debounced), pull on foreground + Realtime/poll.
+- `supabase/migrations/20261206120000_household_sync.sql`: `households`, `members`, `shared_items` (ciphertext only), RLS member-only, no deletes, `join_household` RPC (max 2), Realtime publication. `scripts/test-rls.sh`: 11 policy tests on a throwaway Postgres, mutation-checked; runs in CI.
+- Screens: Set up your household, Show this to your partner (220 pt QR + code text, moves on when the partner joins), Scan (camera on phones, paste fallback, spec error copy), You're paired, Settings household row ("✓ Synced n min ago", "Show household code again").
+- Browser test (two separate browser profiles + `scripts/sync-mock-server.mjs`): pair by code, bad code rejected, both reach "You're paired", phone A tags 15 Kirana spends Ours and flips one to Mine, phone B shows "15 Ours spends from Partner"; the server holds 15 rows of ciphertext and no payee, category or bank text.
+
+Verification: `npm test` 253/253, typecheck and lint clean, RLS 11/11.
+
+Still open (needs the owner):
+- Create the Supabase project, run the migration, turn on anonymous sign-ins, put `EXPO_PUBLIC_SUPABASE_URL` / `EXPO_PUBLIC_SUPABASE_ANON_KEY` in `.env`.
+- Apple and Google sign-in (developer accounts, provider setup in Supabase, two more dependencies).
+- Approve `expo-camera`, `expo-crypto`, `qrcode-generator`.
+- Two real phones paired (camera scan, SecureStore, Realtime).
+- "Reinstall / new phone" path (member without key → scan) needs real sign-in to know you're a member.

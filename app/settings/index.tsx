@@ -4,14 +4,28 @@ import { StyleSheet, Text } from 'react-native';
 
 import { Card, MoneyText, Row, Screen } from '../../src/components';
 import { listLoans, type Loan } from '../../src/db/loans';
+import { getHousehold } from '../../src/sync/household';
+import { listPartnerItems } from '../../src/sync/localStore';
+import { syncedLabel } from '../../src/sync/qr';
+import { lastSynced, onSyncChange } from '../../src/sync/runtime';
 import { loanSubtitle } from '../../src/domain/loans';
 import { colors, type as typeTokens } from '../../src/theme/tokens';
 
 export default function SettingsScreen() {
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [paired, setPaired] = useState(false);
+  const [synced, setSynced] = useState<string | null>(null);
+  const [partnerItems, setPartnerItems] = useState(0);
   useFocusEffect(
     useCallback(() => {
       setLoans(listLoans());
+      const refresh = () => {
+        setSynced(lastSynced());
+        setPartnerItems(listPartnerItems('ours_txn').length);
+      };
+      refresh();
+      void getHousehold().then((h) => setPaired(h !== null));
+      return onSyncChange(refresh);
     }, [])
   );
 
@@ -19,7 +33,28 @@ export default function SettingsScreen() {
     <Screen title="Settings" back="back">
       <Text style={styles.heading}>Household</Text>
       <Card variant="list">
-        <Row title="Paired with Partner" subtitle="Setup comes in M4" divider={false} />
+        {paired ? (
+          <>
+            <Row
+              title="Paired with Partner"
+              subtitle={`${partnerItems} Ours ${partnerItems === 1 ? 'spend' : 'spends'} from Partner`}
+              right={<Text style={styles.good}>{syncedLabel(synced, new Date())}</Text>}
+            />
+            <Row
+              title="Show household code again"
+              subtitle="for a new phone"
+              onPress={() => router.push('/(onboarding)/show-code')}
+              divider={false}
+            />
+          </>
+        ) : (
+          <Row
+            title="Pair with Partner"
+            subtitle="Pair with Partner to share Ours spending"
+            onPress={() => router.push('/(onboarding)/household')}
+            divider={false}
+          />
+        )}
       </Card>
 
       <Text style={styles.heading}>My accounts and cards</Text>
@@ -69,6 +104,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  good: { ...typeTokens.small, color: colors.good },
   amount: { ...typeTokens.bodyStrong, color: colors.ink },
   heading: {
     ...typeTokens.caption,

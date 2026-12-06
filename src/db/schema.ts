@@ -25,6 +25,10 @@ export const loans = sqliteTable('loans', {
   emiAmountPaise: integer('emi_amount_paise').notNull(),
   scope: text('scope', { enum: ['mine', 'ours'] }).notNull(),
   endDate: text('end_date'),
+  // Sync bookkeeping (M4): when this row last changed, and when that change
+  // was last sent to the household. Only Ours loans are ever sent.
+  updatedAt: text('updated_at'),
+  sharedAt: text('shared_at'),
 });
 
 export const merchantRules = sqliteTable('merchant_rules', {
@@ -63,6 +67,11 @@ export const transactions = sqliteTable('transactions', {
   linkedTxnId: integer('linked_txn_id'),
   dedupeHash: text('dedupe_hash').notNull().unique(),
   reviewedAt: text('reviewed_at'),
+  // Sync bookkeeping (M4): when the review tags last changed, and when they
+  // were last sent. Only scope = 'ours' rows are ever sent (AGENTS.md rule 1);
+  // a row that stops being Ours after it was sent is sent as a deletion.
+  updatedAt: text('updated_at'),
+  sharedAt: text('shared_at'),
 });
 
 // Free labels the person types on Review ("Goa trip", "Diwali"), any number
@@ -84,3 +93,20 @@ export const transactionLabels = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.transactionId, t.labelId] })]
 );
+
+// What the partner shared, decrypted on this phone (M4). One row per shared
+// item; `data_json` is the item's payload. Never sent anywhere from here.
+export const sharedCache = sqliteTable('shared_cache', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  authorId: text('author_id').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
+  dataJson: text('data_json').notNull(),
+});
+
+// Small key/value settings for sync (last pull time and so on).
+export const syncMeta = sqliteTable('sync_meta', {
+  key: text('key').primaryKey(),
+  value: text('value').notNull(),
+});

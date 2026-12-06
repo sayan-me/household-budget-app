@@ -114,10 +114,10 @@ Work top to bottom. Each step ends with tests passing and a short note in `docs/
 - **Done when:** on the synthetic savings fixture, ≥ 80% of debits are pre-filled or batched in a simulated month 2; all review copy matches the spec.
 
 ### M4 · Household sync
-- [ ] Supabase: tables `households, members, shared_items`, RLS (member-only access), policy tests.
+- [x] Supabase: tables `households, members, shared_items`, RLS (member-only access), policy tests.
 - [ ] Sign in (Apple on iOS, Google on both), create/join household with QR (key in QR, never on server).
 - [ ] Encrypted sync of Ours rows, funds, allocations, loans, upcoming costs, agenda notes, settings. Push on change, pull on focus, Realtime. Last-write-wins **except** allocations (one per month, check before insert).
-- [ ] Sync filter test: Mine rows can't be serialised for sync.
+- [x] Sync filter test: Mine rows can't be serialised for sync.
 - **Done when:** two simulators paired; an Ours row tagged on one appears on the other within seconds; Supabase rows contain only ciphertext.
 
 ### M5 · Spending, funds, savings

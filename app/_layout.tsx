@@ -16,6 +16,7 @@ import { useDatabaseReady } from '../src/db/ready';
 import migrations from '../src/db/migrations/migrations';
 import { describeMigrationError } from '../src/db/migrationError';
 import { PdfWebView } from '../src/import/pdfWebView';
+import { startSync } from '../src/sync/runtime';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -40,6 +41,8 @@ function AppWithDatabase() {
   useEffect(() => {
     if (migrationsState.success) {
       seedCategories();
+      // Only does anything once this phone is in a household.
+      void startSync();
     }
   }, [migrationsState.success]);
 
