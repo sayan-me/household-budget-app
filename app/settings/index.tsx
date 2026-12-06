@@ -1,10 +1,20 @@
-import { router } from 'expo-router';
+import { useCallback, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
 import { StyleSheet, Text } from 'react-native';
 
-import { Card, Row, Screen } from '../../src/components';
+import { Card, MoneyText, Row, Screen } from '../../src/components';
+import { listLoans, type Loan } from '../../src/db/loans';
+import { loanSubtitle } from '../../src/domain/loans';
 import { colors, type as typeTokens } from '../../src/theme/tokens';
 
 export default function SettingsScreen() {
+  const [loans, setLoans] = useState<Loan[]>([]);
+  useFocusEffect(
+    useCallback(() => {
+      setLoans(listLoans());
+    }, [])
+  );
+
   return (
     <Screen title="Settings" back="back">
       <Text style={styles.heading}>Household</Text>
@@ -20,6 +30,19 @@ export default function SettingsScreen() {
           onPress={() => router.push('/settings/accounts')}
           divider={false}
         />
+      </Card>
+
+      <Text style={styles.heading}>Loans</Text>
+      <Card variant="list">
+        {loans.map((loan) => (
+          <Row
+            key={loan.id}
+            title={loan.name}
+            subtitle={loanSubtitle(loan, new Date())}
+            right={<MoneyText paise={loan.emiAmountPaise} style={styles.amount} />}
+          />
+        ))}
+        <Row title="+ Add loan" onPress={() => router.push('/settings/loans/new')} divider={false} />
       </Card>
 
       <Text style={styles.heading}>Money Date</Text>
@@ -46,6 +69,7 @@ export default function SettingsScreen() {
 }
 
 const styles = StyleSheet.create({
+  amount: { ...typeTokens.bodyStrong, color: colors.ink },
   heading: {
     ...typeTokens.caption,
     color: colors.inkMuted,
