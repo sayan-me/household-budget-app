@@ -37,12 +37,16 @@ interface FakeRow {
   description: string;
   accountName: string;
   reviewed: boolean;
+  merchantKey?: string;
+  categoryName?: string | null;
+  remembered?: { scope: 'mine' | 'ours' | 'ignore'; categoryId: number | null; categoryName: string | null } | null;
 }
 
 const fake = {
   rows: [] as FakeRow[],
   categories: [] as { id: number; name: string }[],
   labels: [] as { id: number; name: string }[],
+  sorted: [] as Record<string, unknown>[],
 };
 
 jest.mock('../src/db/review', () => ({
@@ -76,9 +80,19 @@ jest.mock('../src/db/review', () => ({
   }),
   commitReview: jest.fn((ids: number[]) => {
     for (const r of fake.rows) if (ids.includes(r.id)) r.reviewed = true;
+    return { ids, categoryBefore: [], rulesBefore: [] };
   }),
-  undoReview: jest.fn((ids: number[]) => {
-    for (const r of fake.rows) if (ids.includes(r.id)) r.reviewed = false;
+  acceptPrefilled: jest.fn((items: { id: number }[]) => {
+    const ids = items.map((i) => i.id);
+    for (const r of fake.rows) if (ids.includes(r.id)) r.reviewed = true;
+    return { ids, categoryBefore: [], rulesBefore: [] };
+  }),
+  undoReview: jest.fn((undo: { ids: number[] }) => {
+    for (const r of fake.rows) if (undo.ids.includes(r.id)) r.reviewed = false;
+  }),
+  listAutoSorted: jest.fn(() => [...fake.sorted]),
+  sendToReview: jest.fn((id: number) => {
+    fake.sorted = fake.sorted.filter((r) => r.id !== id);
   }),
 }));
 
@@ -101,6 +115,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   fake.categories = ['Groceries', 'Daily spends', 'Eating out', 'Other'].map((name, i) => ({ id: i + 1, name }));
   fake.labels = [];
+  fake.sorted = [];
   fake.rows = [
     row(1, 39500, 'UPI-GREEN LEAF CAFE-Q123456789@YBL-YESB0YBLUPI-111122223333-REMARK', '2026-09-02'),
     row(2, 110000, 'UPI-RAMESH KUMAR-RAMESHK99@OKSBI-SBIN0001234-222233334444-SCHOOL VAN'),
@@ -184,17 +199,17 @@ describe('Review screen', () => {
     await tagOurs(view);
     await tagOurs(view);
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'mine', 2, []);
+    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'mine', 2, [], { remember: false });
     expect(view.getByTestId('review-notice')).toHaveTextContent('✓ 6 tagged as Mine · Daily spends');
   });
 
   it('Ignore and Undo work on single cards', async () => {
     const view = await render(<ReviewScreen />);
     await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ignore', null, []);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ignore', null, [], { remember: true });
     expect(view.getByText('Ramesh Kumar')).toBeTruthy();
     await fireEvent.press(view.getByRole('button', { name: '← Undo' }));
-    expect(db.undoReview).toHaveBeenLastCalledWith([1]);
+    expect(db.undoReview).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [1] }));
     expect(view.getByText('Green Leaf Cafe')).toBeTruthy();
   });
 
@@ -208,7 +223,7 @@ describe('Review screen', () => {
       selected: true,
     });
     await tagOurs(view);
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 104, []);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 104, [], { remember: true });
   });
 
   it('reuses an existing category instead of making a twin', async () => {
@@ -218,7 +233,7 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByText('Add category'));
     expect(db.addCategory).not.toHaveBeenCalled();
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', 1, []);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', 1, [], { remember: true });
   });
 
   it('shows an error for an empty category name', async () => {
@@ -235,7 +250,7 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByText('Add label'));
     expect(db.addLabel).toHaveBeenCalledWith('Goa trip');
     await tagOurs(view);
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [200]);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [200], { remember: true });
   });
 
   it('category and labels reset for the next card', async () => {
@@ -288,7 +303,7 @@ describe('Review screen', () => {
     expect(view.getByTestId('review-notice')).toHaveTextContent(NO_CATEGORY_WARNING);
     expect(view.getByText('Green Leaf Cafe')).toBeTruthy(); // still on the same card
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', null, []);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', null, [], { remember: true });
     expect(view.getByTestId('review-notice')).toHaveTextContent('✓ Green Leaf Cafe → Mine · Other');
   });
 
@@ -298,7 +313,7 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
     expect(view.queryByText(NO_CATEGORY_WARNING)).toBeNull();
     await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, []);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [], { remember: true });
   });
 
   it('the batch never warns: it always has a category', async () => {
@@ -325,7 +340,7 @@ describe('Review screen', () => {
     haptics.impactAsync.mockImplementationOnce(() => Promise.reject(new Error('not available')));
     const view = await render(<ReviewScreen />);
     await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
-    expect(db.commitReview).toHaveBeenCalledWith([1], 'ignore', null, []);
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'ignore', null, [], { remember: true });
     expect(view.getByText('Ramesh Kumar')).toBeTruthy();
   });
 
@@ -354,7 +369,7 @@ describe('Review screen', () => {
         selected: true,
       });
       await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 50, []);
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 50, [], { remember: true });
     });
 
     it("won't rename onto another category's name", async () => {
@@ -403,7 +418,7 @@ describe('Review screen', () => {
       expect(db.renameLabel).toHaveBeenCalledWith(60, 'Goa trip');
       await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
       await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [60]);
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [60], { remember: true });
     });
 
     it('deletes a label and takes it off the spend being reviewed', async () => {
@@ -416,7 +431,7 @@ describe('Review screen', () => {
       expect(db.deleteLabel).toHaveBeenCalledWith(60);
       await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
       await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, []);
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [], { remember: true });
     });
 
     it('screen readers get the same action without a long press', async () => {
@@ -503,5 +518,109 @@ describe('Review screen', () => {
     fake.rows = [];
     const view = await render(<ReviewScreen />);
     expect(view.getByText("Nothing to review yet. Import last month's statements first.")).toBeTruthy();
+  });
+});
+
+// ---- M3: merchant memory, pre-filled list, sorted for you ----------------
+
+describe('Review screen: M3 merchant memory', () => {
+  const remembered = (scope: 'mine' | 'ours', categoryName: string) => ({
+    scope,
+    categoryId: fake.categories.find((c) => c.name === categoryName)!.id,
+    categoryName,
+  });
+
+  it('shows Pre-filled from last time first, and Accept all keeps each row’s tags', async () => {
+    fake.rows[0].remembered = remembered('mine', 'Eating out');
+    fake.rows[1].remembered = remembered('ours', 'Groceries');
+    const view = await render(<ReviewScreen />);
+    expect(view.getByText('Pre-filled from last time · 2')).toBeTruthy();
+    expect(view.getByText('Wed 2 Sep · Eating out')).toBeTruthy();
+
+    await fireEvent.press(view.getByRole('button', { name: 'Accept all 2' }));
+    expect(db.acceptPrefilled).toHaveBeenCalledWith([
+      { id: 1, scope: 'mine', categoryId: 3, flipped: false },
+      { id: 2, scope: 'ours', categoryId: 1, flipped: false },
+    ]);
+  });
+
+  it('tapping a pill flips Mine ↔ Ours before accepting, and only that row updates memory', async () => {
+    fake.rows[0].remembered = remembered('mine', 'Eating out');
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Green Leaf Cafe: Mine. Tap to switch to Ours' }));
+    expect(view.getByRole('button', { name: 'Green Leaf Cafe: Ours. Tap to switch to Mine' })).toBeTruthy();
+    await fireEvent.press(view.getByRole('button', { name: 'Accept all 1' }));
+    expect(db.acceptPrefilled).toHaveBeenCalledWith([{ id: 1, scope: 'ours', categoryId: 3, flipped: true }]);
+  });
+
+  it('a single card remembers its merchant; the small batch does not', async () => {
+    fake.rows = fake.rows.filter((r) => r.id === 1 || r.id >= 11);
+    const view = await render(<ReviewScreen />);
+    await tagOurs(view);
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [], { remember: true });
+
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'ours', 2, [], { remember: false });
+  });
+
+  it('a category the classifier pre-set (Fees) is already selected, so no warning', async () => {
+    fake.categories.push({ id: 9, name: 'Fees' });
+    fake.rows = [{ ...row(1, 7421, 'IGST-VPS0000000001-RATE 18.0 -27 (Ref# ST000000000000000000001)'), categoryName: 'Fees' }];
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(view.queryByText(NO_CATEGORY_WARNING)).toBeNull();
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'mine', 9, [], { remember: true });
+  });
+
+  it('a payment to a phone-number VPA gets the "payment to a person" hint', async () => {
+    fake.rows = [{ ...row(1, 140000, 'UPI-RAMESH KUMAR-9800011122@ybl-HDFC0000001-472646369774-UPI'), merchantKey: '9800011122@ybl' }];
+    const view = await render(<ReviewScreen />);
+    expect(view.getByText('Payment to a person. Could be a vendor or a friend.')).toBeTruthy();
+  });
+});
+
+describe('Review screen: sorted for you', () => {
+  beforeEach(() => {
+    fake.sorted = [
+      {
+        id: 90,
+        date: '2026-09-20',
+        amountPaise: 3825050,
+        direction: 'debit',
+        description: 'IB BILLPAY DR-HDFCXX-438898XXXXXX0001',
+        kind: 'transfer',
+        linkedTxnId: null,
+        accountName: 'HDFC savings',
+        loanName: null,
+      },
+      {
+        id: 91,
+        date: '2026-09-01',
+        amountPaise: 12000000,
+        direction: 'credit',
+        description: 'NEFT CR-ACME0000001-ACME SOFTWARE PVT LTD-SALARY SEP',
+        kind: 'income',
+        linkedTxnId: null,
+        accountName: 'HDFC savings',
+        loanName: null,
+      },
+    ];
+  });
+
+  it('says how many rows were sorted, and lists them by kind', async () => {
+    const view = await render(<ReviewScreen />);
+    expect(view.getByText('✓ 2 sorted for you, no action needed · see what')).toBeTruthy();
+    await fireEvent.press(view.getByText('✓ 2 sorted for you, no action needed · see what'));
+    expect(view.getByText('1 credit card bill payment (not spend)')).toBeTruthy();
+    expect(view.getByText('1 income credit')).toBeTruthy();
+  });
+
+  it('"Review it" sends a wrongly sorted row back to review', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(view.getByText('✓ 2 sorted for you, no action needed · see what'));
+    await fireEvent.press(view.getByText('1 credit card bill payment (not spend)'));
+    await fireEvent.press(view.getByRole('button', { name: 'Review Credit card bill myself' }));
+    expect(db.sendToReview).toHaveBeenCalledWith(90);
+    expect(view.getByText('✓ 1 sorted for you, no action needed · hide')).toBeTruthy();
   });
 });
