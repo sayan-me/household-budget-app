@@ -11,8 +11,9 @@ Everything in this folder is **fake**. The layouts copy real-world Indian statem
 | `hdfc_savings_sample.csv` | Same content as CSV | PapaParse path |
 | `hdfc_card_sample.pdf` | HDFC credit card PDF (text layer, not scanned) | PDF text-row extraction |
 | `hdfc_card_sample_locked.pdf` | Same, password `test1234` | Unlock step (logic §7 spike) |
+| `hdfc_savings_sample_locked.xlsx` | Savings `.xlsx`, encrypted (password `test1234`) | Encrypted-Excel detection + the "can't open yet" message |
 
-Regenerate: `python3 fixtures/statements/generate.py` (needs `xlwt openpyxl reportlab`).
+Regenerate: `python3 fixtures/statements/generate.py` (needs `xlwt openpyxl reportlab`, plus `msoffcrypto-tool` for the encrypted `.xlsx`).
 
 ## What the real layouts taught us
 
