@@ -1,4 +1,4 @@
-import { checkNewCategory, checkNewLabel } from './categories';
+import { checkNewCategory, checkNewLabel, checkRename } from './categories';
 
 const existing = [
   { id: 1, name: 'Groceries' },
@@ -26,5 +26,24 @@ describe('checkNewCategory', () => {
 describe('checkNewLabel', () => {
   it('reuses an existing label whatever the case', () => {
     expect(checkNewLabel('goa TRIP', [{ id: 7, name: 'Goa trip' }])).toEqual({ ok: true, name: 'Goa trip', existingId: 7 });
+  });
+});
+
+describe('checkRename (regression: a typo in a new category or label was stuck forever)', () => {
+  const items = [
+    { id: 1, name: 'Groceries' },
+    { id: 5, name: 'Kidz school' },
+  ];
+  it('fixes a typo', () => {
+    expect(checkRename('Kids school', items, 5)).toEqual({ ok: true, name: 'Kids school' });
+  });
+  it('can change only the letter case of its own name', () => {
+    expect(checkRename('kidz School', items, 5)).toEqual({ ok: true, name: 'Kidz School' });
+  });
+  it("can't take another item's name", () => {
+    expect(checkRename('groceries', items, 5)).toEqual({ ok: false, error: '“Groceries” already exists.' });
+  });
+  it('same empty and length rules as a new name', () => {
+    expect(checkRename('  ', items, 5)).toEqual({ ok: false, error: 'Type a name first.' });
   });
 });

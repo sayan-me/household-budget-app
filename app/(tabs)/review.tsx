@@ -8,13 +8,17 @@ import {
   addCategory,
   addLabel,
   commitReview,
+  deleteCategory,
+  deleteLabel,
   countReviewed,
   listCategories,
   listLabels,
   listUnreviewed,
+  renameCategory,
+  renameLabel,
   undoReview,
 } from '../../src/db/review';
-import { checkNewCategory, checkNewLabel } from '../../src/domain/categories';
+import { checkNewCategory, checkNewLabel, checkRename, FALLBACK_CATEGORY } from '../../src/domain/categories';
 import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
 import {
@@ -35,11 +39,19 @@ type Category = { id: number; name: string };
 /** Creates (or finds) a category or label from typed text, or says what's wrong. */
 type CreateItem = (input: string) => { item: Category } | { error: string };
 /** What the category and label pickers need, passed down as one bundle. */
+/** Rename/delete for one list (categories or labels). */
+interface Editor {
+  canEdit: (item: Category) => boolean;
+  rename: (id: number, input: string) => { item: Category } | { error: string };
+  remove: (id: number) => void;
+}
 interface Pickers {
   categories: Category[];
   labels: Category[];
   createCategory: CreateItem;
   createLabel: CreateItem;
+  editCategory: Editor;
+  editLabel: Editor;
 }
 interface Committed {
   ids: number[];
@@ -90,7 +102,7 @@ export default function ReviewScreen() {
     setWarnedFor(null);
   }
 
-  function pickCategory(name: string) {
+  function pickCategory(name: string | null) {
     setCategoryName(name);
     setWarnedFor(null);
     if (notice?.tone === 'warn') setNotice(null);
@@ -149,6 +161,34 @@ export default function ReviewScreen() {
       const item = check.existingId !== null ? { id: check.existingId, name: check.name } : addLabel(check.name);
       setLabels(listLabels());
       return { item };
+    },
+    editCategory: {
+      canEdit: (c) => c.name !== FALLBACK_CATEGORY,
+      rename: (id, input) => {
+        const check = checkRename(input, categories, id);
+        if (!check.ok) return { error: check.error };
+        renameCategory(id, check.name);
+        setCategories(listCategories());
+        return { item: { id, name: check.name } };
+      },
+      remove: (id) => {
+        deleteCategory(id);
+        setCategories(listCategories());
+      },
+    },
+    editLabel: {
+      canEdit: () => true,
+      rename: (id, input) => {
+        const check = checkRename(input, labels, id);
+        if (!check.ok) return { error: check.error };
+        renameLabel(id, check.name);
+        setLabels(listLabels());
+        return { item: { id, name: check.name } };
+      },
+      remove: (id) => {
+        deleteLabel(id);
+        setLabels(listLabels());
+      },
     },
   };
 
@@ -433,7 +473,7 @@ function CategoryAndLabels({
 }: {
   pickers: Pickers;
   categoryName: string | null;
-  onCategory: (name: string) => void;
+  onCategory: (name: string | null) => void;
   labelNames: ReadonlySet<string>;
   onLabels: (names: Set<string>) => void;
 }) {
@@ -454,6 +494,14 @@ function CategoryAndLabels({
         onCreate={pickers.createCategory}
         placeholder="New category, e.g. Kids"
         addLabel="Add category"
+        noun="category"
+        editor={pickers.editCategory}
+        onRenamed={(from, to) => {
+          if (categoryName === from) onCategory(to);
+        }}
+        onRemoved={(name) => {
+          if (categoryName === name) onCategory(null);
+        }}
       />
       <Text style={styles.label}>Labels (optional, pick any)</Text>
       <NameChips
@@ -464,6 +512,21 @@ function CategoryAndLabels({
         onCreate={pickers.createLabel}
         placeholder="New label, e.g. Goa trip"
         addLabel="Add label"
+        noun="label"
+        editor={pickers.editLabel}
+        onRenamed={(from, to) => {
+          if (!labelNames.has(from)) return;
+          const next = new Set(labelNames);
+          next.delete(from);
+          next.add(to);
+          onLabels(next);
+        }}
+        onRemoved={(name) => {
+          if (!labelNames.has(name)) return;
+          const next = new Set(labelNames);
+          next.delete(name);
+          onLabels(next);
+        }}
       />
     </View>
   );
@@ -477,6 +540,10 @@ function NameChips({
   onCreate,
   placeholder,
   addLabel,
+  noun,
+  editor,
+  onRenamed,
+  onRemoved,
 }: {
   items: Category[];
   isSelected: (name: string) => boolean;
@@ -486,7 +553,12 @@ function NameChips({
   onCreate: CreateItem;
   placeholder: string;
   addLabel: string;
+  noun: 'category' | 'label';
+  editor: Editor;
+  onRenamed: (from: string, to: string) => void;
+  onRemoved: (name: string) => void;
 }) {
+  const [editing, setEditing] = useState<Category | null>(null);
   const [adding, setAdding] = useState(false);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -513,10 +585,49 @@ function NameChips({
     <View>
       <View style={styles.chips}>
         {items.map((c) => (
-          <Chip key={c.id} label={c.name} selected={isSelected(c.name)} onPress={() => onPress(c.name)} />
+          <Chip
+            key={c.id}
+            label={c.name}
+            selected={isSelected(c.name)}
+            onPress={() => onPress(c.name)}
+            onLongPress={
+              editor.canEdit(c)
+                ? () => {
+                    setAdding(false);
+                    setEditing(c);
+                  }
+                : undefined
+            }
+            longPressLabel="Rename or delete"
+          />
         ))}
-        {!adding ? <Chip label="+ New" selected={false} onPress={() => setAdding(true)} /> : null}
+        {!adding ? (
+          <Chip
+            label="+ New"
+            selected={false}
+            onPress={() => {
+              setEditing(null);
+              setAdding(true);
+            }}
+          />
+        ) : null}
       </View>
+      {items.some((c) => editor.canEdit(c)) && !editing ? (
+        <Text style={styles.caption}>Hold a {noun} to rename or delete it.</Text>
+      ) : null}
+      {editing ? (
+        <EditPanel
+          key={editing.id}
+          item={editing}
+          noun={noun}
+          editor={editor}
+          onDone={(change) => {
+            if (change?.kind === 'renamed') onRenamed(editing.name, change.name);
+            if (change?.kind === 'removed') onRemoved(editing.name);
+            setEditing(null);
+          }}
+        />
+      ) : null}
       {adding ? (
         <View style={styles.newCategory}>
           <TextInput
@@ -546,6 +657,83 @@ function NameChips({
           </View>
         </View>
       ) : null}
+    </View>
+  );
+}
+
+/** Rename or delete one category/label, opened by holding its chip. */
+function EditPanel({
+  item,
+  noun,
+  editor,
+  onDone,
+}: {
+  item: Category;
+  noun: 'category' | 'label';
+  editor: Editor;
+  onDone: (change: { kind: 'renamed'; name: string } | { kind: 'removed' } | null) => void;
+}) {
+  const [draft, setDraft] = useState(item.name);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  function save() {
+    const result = editor.rename(item.id, draft);
+    if ('error' in result) {
+      setError(result.error);
+      return;
+    }
+    onDone({ kind: 'renamed', name: result.item.name });
+  }
+
+  function remove() {
+    if (!confirming) {
+      setConfirming(true);
+      return;
+    }
+    editor.remove(item.id);
+    onDone({ kind: 'removed' });
+  }
+
+  return (
+    <View style={styles.newCategory} testID={`edit-${noun}`}>
+      <Text style={styles.label}>
+        Edit {noun} “{item.name}”
+      </Text>
+      <TextInput
+        value={draft}
+        onChangeText={(text) => {
+          setDraft(text);
+          setError(null);
+        }}
+        onSubmitEditing={save}
+        autoFocus
+        autoCapitalize="sentences"
+        returnKeyType="done"
+        maxLength={40}
+        style={styles.input}
+        accessibilityLabel={`Rename ${noun}`}
+      />
+      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {confirming ? (
+        <Text style={styles.error}>
+          {noun === 'category'
+            ? `Delete “${item.name}”? Spends in it move to ${FALLBACK_CATEGORY}.`
+            : `Delete “${item.name}”? It comes off every spend.`}
+        </Text>
+      ) : null}
+      <View style={styles.newCategoryActions}>
+        <Pressable onPress={remove} style={styles.textButton} accessibilityRole="button">
+          <Text style={[styles.link, styles.danger]}>{confirming ? 'Yes, delete' : 'Delete'}</Text>
+        </Pressable>
+        <View style={styles.flex} />
+        <Pressable onPress={() => onDone(null)} style={styles.textButton} accessibilityRole="button">
+          <Text style={styles.link}>Cancel</Text>
+        </Pressable>
+        <Pressable onPress={save} style={styles.textButton} accessibilityRole="button">
+          <Text style={styles.link}>Save</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -598,5 +786,6 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
   error: { ...typeTokens.small, color: colors.mine },
+  danger: { color: colors.mine },
   iconButton: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
 });

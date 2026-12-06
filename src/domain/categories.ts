@@ -24,3 +24,27 @@ export function checkNewCategory(
 
 /** Labels follow the same rules as categories: tidy, reuse case-insensitive matches, 30 chars max. */
 export const checkNewLabel = checkNewCategory;
+
+/** The fallback for spends with no category. It can't be renamed or deleted. */
+export const FALLBACK_CATEGORY = 'Other';
+
+export type RenameCheck = { ok: true; name: string } | { ok: false; error: string };
+
+/**
+ * Checks a rename typed into the edit panel. Same rules as a new name, except
+ * the item may keep its own name (e.g. fixing only the letter case), and may
+ * not take a name another item already has.
+ */
+export function checkRename(
+  input: string,
+  existing: { id: number; name: string }[],
+  selfId: number
+): RenameCheck {
+  const check = checkNewCategory(
+    input,
+    existing.filter((c) => c.id !== selfId)
+  );
+  if (!check.ok) return check;
+  if (check.existingId !== null) return { ok: false, error: `“${check.name}” already exists.` };
+  return { ok: true, name: check.name };
+}

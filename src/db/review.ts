@@ -4,7 +4,8 @@
 import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 
 import { getDb } from './index';
-import { accounts, categories, labels, transactionLabels, transactions } from './schema';
+import { accounts, categories, labels, merchantRules, transactionLabels, transactions } from './schema';
+import { FALLBACK_CATEGORY } from '../domain/categories';
 import type { ReviewRow } from '../domain/review';
 
 // Rows that belong in review: money going out as a spend, card EMI or cash.
@@ -63,6 +64,35 @@ export function addLabel(name: string): { id: number; name: string } {
   const row = db.select().from(labels).where(eq(labels.name, name)).get();
   if (!row) throw new Error(`Couldn't save the label "${name}".`);
   return row;
+}
+
+/** Renames in place. Spends point at the id, so every one already using it shows the new name. */
+export function renameCategory(id: number, name: string): void {
+  getDb().update(categories).set({ name }).where(eq(categories.id, id)).run();
+}
+
+/** Deletes a category; its spends and remembered merchants move to "Other". */
+export function deleteCategory(id: number): void {
+  const db = getDb();
+  const other = db.select().from(categories).where(eq(categories.name, FALLBACK_CATEGORY)).get();
+  if (!other || other.id === id) throw new Error(`“${FALLBACK_CATEGORY}” can't be deleted.`);
+  db.transaction((tx) => {
+    tx.update(transactions).set({ categoryId: other.id }).where(eq(transactions.categoryId, id)).run();
+    tx.update(merchantRules).set({ categoryId: other.id }).where(eq(merchantRules.categoryId, id)).run();
+    tx.delete(categories).where(eq(categories.id, id)).run();
+  });
+}
+
+export function renameLabel(id: number, name: string): void {
+  getDb().update(labels).set({ name }).where(eq(labels.id, id)).run();
+}
+
+/** Deletes a label and takes it off every spend. */
+export function deleteLabel(id: number): void {
+  getDb().transaction((tx) => {
+    tx.delete(transactionLabels).where(eq(transactionLabels.labelId, id)).run();
+    tx.delete(labels).where(eq(labels.id, id)).run();
+  });
 }
 
 /** Tags rows. A missing category commits as "Other" (screens.md §4: never block). */

@@ -312,16 +312,25 @@ interface ChipProps {
   label: string;
   selected: boolean;
   onPress: () => void;
+  /** Optional hold action (e.g. rename/delete); also offered to screen readers as an action. */
+  onLongPress?: () => void;
+  longPressLabel?: string;
 }
 
-export function Chip({ label, selected, onPress }: ChipProps) {
+export function Chip({ label, selected, onPress, onLongPress, longPressLabel = 'Edit' }: ChipProps) {
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       style={[styles.chip, selected && styles.chipSelected]}
       hitSlop={6}
       accessibilityRole="button"
       accessibilityState={{ selected }}
+      accessibilityHint={onLongPress ? `Hold to ${longPressLabel.toLowerCase()}` : undefined}
+      accessibilityActions={onLongPress ? [{ name: 'longpress', label: longPressLabel }] : undefined}
+      onAccessibilityAction={(e) => {
+        if (e.nativeEvent.actionName === 'longpress') onLongPress?.();
+      }}
     >
       <Text style={[styles.chipLabel, selected && styles.chipSelectedLabel]}>{label}</Text>
     </Pressable>

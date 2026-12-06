@@ -62,6 +62,18 @@ jest.mock('../src/db/review', () => ({
     fake.labels.push(item);
     return item;
   }),
+  renameCategory: jest.fn((id: number, name: string) => {
+    fake.categories = fake.categories.map((c) => (c.id === id ? { id, name } : c));
+  }),
+  deleteCategory: jest.fn((id: number) => {
+    fake.categories = fake.categories.filter((c) => c.id !== id);
+  }),
+  renameLabel: jest.fn((id: number, name: string) => {
+    fake.labels = fake.labels.map((l) => (l.id === id ? { id, name } : l));
+  }),
+  deleteLabel: jest.fn((id: number) => {
+    fake.labels = fake.labels.filter((l) => l.id !== id);
+  }),
   commitReview: jest.fn((ids: number[]) => {
     for (const r of fake.rows) if (ids.includes(r.id)) r.reviewed = true;
   }),
@@ -315,6 +327,105 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
     expect(db.commitReview).toHaveBeenCalledWith([1], 'ignore', null, []);
     expect(view.getByText('Ramesh Kumar')).toBeTruthy();
+  });
+
+  describe('fixing a typo: hold a chip to rename or delete', () => {
+    // Regression: a new category or label with a typo couldn't be changed (6 Dec 2026).
+    beforeEach(() => {
+      fake.categories.push({ id: 50, name: 'Kidz school' });
+      fake.labels = [{ id: 60, name: 'Goa trp' }];
+    });
+
+    it('tells you how: a visible hint under each list', async () => {
+      const view = await render(<ReviewScreen />);
+      expect(view.getByText('Hold a category to rename or delete it.')).toBeTruthy();
+      expect(view.getByText('Hold a label to rename or delete it.')).toBeTruthy();
+    });
+
+    it('renames a category and keeps it selected', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent.press(view.getByRole('button', { name: 'Kidz school' }));
+      await fireEvent(view.getByRole('button', { name: 'Kidz school' }), 'longPress');
+      await fireEvent.changeText(view.getByLabelText('Rename category'), 'kids school');
+      await fireEvent.press(view.getByText('Save'));
+      expect(db.renameCategory).toHaveBeenCalledWith(50, 'Kids school');
+      expect(view.queryByText('Kidz school')).toBeNull();
+      expect(view.getByRole('button', { name: 'Kids school' }).props.accessibilityState).toMatchObject({
+        selected: true,
+      });
+      await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 50, []);
+    });
+
+    it("won't rename onto another category's name", async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent(view.getByRole('button', { name: 'Kidz school' }), 'longPress');
+      await fireEvent.changeText(view.getByLabelText('Rename category'), 'groceries');
+      await fireEvent.press(view.getByText('Save'));
+      expect(db.renameCategory).not.toHaveBeenCalled();
+      expect(view.getByText('“Groceries” already exists.')).toBeTruthy();
+    });
+
+    it('deletes a category only after a second confirming tap, and clears the selection', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent.press(view.getByRole('button', { name: 'Kidz school' }));
+      await fireEvent(view.getByRole('button', { name: 'Kidz school' }), 'longPress');
+      await fireEvent.press(view.getByText('Delete'));
+      expect(db.deleteCategory).not.toHaveBeenCalled();
+      expect(view.getByText('Delete “Kidz school”? Spends in it move to Other.')).toBeTruthy();
+      await fireEvent.press(view.getByText('Yes, delete'));
+      expect(db.deleteCategory).toHaveBeenCalledWith(50);
+      expect(view.queryByRole('button', { name: 'Kidz school' })).toBeNull();
+      await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+      expect(view.getByText(NO_CATEGORY_WARNING)).toBeTruthy(); // nothing selected any more
+    });
+
+    it('"Other" has no edit panel: it is the fallback for everything', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent(view.getByRole('button', { name: 'Other' }), 'longPress');
+      expect(view.queryByLabelText('Rename category')).toBeNull();
+    });
+
+    it('Cancel closes the panel without changes', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent(view.getByRole('button', { name: 'Kidz school' }), 'longPress');
+      await fireEvent.press(view.getByText('Cancel'));
+      expect(view.queryByLabelText('Rename category')).toBeNull();
+      expect(db.renameCategory).not.toHaveBeenCalled();
+    });
+
+    it('renames a selected label and still saves it with the spend', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent.press(view.getByRole('button', { name: 'Goa trp' }));
+      await fireEvent(view.getByRole('button', { name: 'Goa trp' }), 'longPress');
+      await fireEvent.changeText(view.getByLabelText('Rename label'), 'Goa trip');
+      await fireEvent.press(view.getByText('Save'));
+      expect(db.renameLabel).toHaveBeenCalledWith(60, 'Goa trip');
+      await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
+      await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [60]);
+    });
+
+    it('deletes a label and takes it off the spend being reviewed', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent.press(view.getByRole('button', { name: 'Goa trp' }));
+      await fireEvent(view.getByRole('button', { name: 'Goa trp' }), 'longPress');
+      await fireEvent.press(view.getByText('Delete'));
+      expect(view.getByText('Delete “Goa trp”? It comes off every spend.')).toBeTruthy();
+      await fireEvent.press(view.getByText('Yes, delete'));
+      expect(db.deleteLabel).toHaveBeenCalledWith(60);
+      await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
+      await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, []);
+    });
+
+    it('screen readers get the same action without a long press', async () => {
+      const view = await render(<ReviewScreen />);
+      const chip = view.getByRole('button', { name: 'Kidz school' });
+      expect(chip.props.accessibilityHint).toBe('Hold to rename or delete');
+      await fireEvent(chip, 'accessibilityAction', { nativeEvent: { actionName: 'longpress' } });
+      expect(view.getByLabelText('Rename category')).toBeTruthy();
+    });
   });
 
   it('empty state points to Import', async () => {
