@@ -45,3 +45,8 @@ jobs:
         run: |
           npm run -s verify:pdf-reader -- fixtures/statements/hdfc_card_sample.pdf > /dev/null
           npm run -s verify:pdf-reader -- fixtures/statements/hdfc_card_sample_locked.pdf test1234 > /dev/null
+
+      # Supabase tables and RLS policies, on the runner's own Postgres
+      # (no Supabase account needed): a stranger must never read a household.
+      - name: Supabase RLS policy tests
+        run: bash scripts/test-rls.sh

@@ -4,6 +4,7 @@
 import { getDb } from './index';
 import { loans } from './schema';
 import { reclassifyUnreviewed } from '../import/persist';
+import { notifyLocalChange } from './changes';
 
 export type Loan = typeof loans.$inferSelect;
 
@@ -11,8 +12,13 @@ export function listLoans(): Loan[] {
   return getDb().select().from(loans).orderBy(loans.id).all();
 }
 
-export function addLoan(values: Omit<Loan, 'id'>): Loan {
-  const loan = getDb().insert(loans).values(values).returning().get();
+export function addLoan(values: Omit<Loan, 'id' | 'updatedAt' | 'sharedAt'>): Loan {
+  const loan = getDb()
+    .insert(loans)
+    .values({ ...values, updatedAt: new Date().toISOString() })
+    .returning()
+    .get();
+  notifyLocalChange();
   reclassifyUnreviewed();
   return loan;
 }

@@ -4,10 +4,13 @@
   "main": "expo-router/entry",
   "dependencies": {
     "@expo-google-fonts/inter": "^0.4.2",
+    "@supabase/supabase-js": "^2.120.0",
     "base64-arraybuffer": "^1.0.2",
     "drizzle-orm": "^0.45.4",
     "expo": "~58.1.1",
+    "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-document-picker": "~58.0.5",
     "expo-file-system": "~58.0.16",
     "expo-font": "~58.0.12",
@@ -22,12 +25,14 @@
     "lucide-react-native": "^1.84.0",
     "papaparse": "^5.7.1",
     "pdfjs-dist": "^6.5.438",
+    "qrcode-generator": "^2.0.4",
     "react": "19.3.0",
     "react-native": "0.88.1",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.30.1",
     "react-native-svg": "15.16.0",
     "react-native-webview": "14.0.1",
+    "tweetnacl": "^1.0.3",
     "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "zustand": "^5.1.0"
   },
@@ -58,7 +63,9 @@
     "build:pdf-reader": "node scripts/build-pdf-reader.mjs",
     "verify:pdf-reader": "node scripts/verify-inline-pdf.mjs",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint . --ext .ts,.tsx"
+    "lint": "eslint . --ext .ts,.tsx",
+    "sync:mock": "node scripts/sync-mock-server.mjs",
+    "test:rls": "bash scripts/test-rls.sh"
   },
   "private": true,
   "engines": {
