@@ -122,7 +122,7 @@ export interface HouseholdRow {
   dataJson: string;
 }
 
-const HOUSEHOLD: readonly SharedType[] = ['fund', 'allocation', 'topup', 'settings'];
+const HOUSEHOLD: readonly SharedType[] = ['fund', 'allocation', 'topup', 'settings', 'upcoming_cost', 'agenda_note'];
 
 export function householdItem(row: HouseholdRow): SharedItem {
   if (!HOUSEHOLD.includes(row.type as SharedType)) throw new MineDataError(`a "${row.type}" item`);

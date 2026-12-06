@@ -14,7 +14,9 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  Check,
   ChevronLeft,
+  ChevronRight,
   Lock,
   Users,
   X,
@@ -794,3 +796,58 @@ export function SplitBar({ parts, height = 10 }: SplitBarProps) {
     </View>
   );
 }
+
+// ------------------------------------------------------------------
+// StepList (Home "Tonight's plan")
+// ------------------------------------------------------------------
+
+interface StepListProps {
+  steps: { n: number; title: string; subtitle: string; status: 'todo' | 'current' | 'done'; onPress?: () => void; disabled?: boolean }[];
+}
+
+export function StepList({ steps }: StepListProps) {
+  return (
+    <View>
+      {steps.map((step, i) => (
+        <Pressable
+          key={step.n}
+          onPress={step.disabled ? undefined : step.onPress}
+          disabled={step.disabled}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: !!step.disabled }}
+          accessibilityLabel={`Step ${step.n}: ${step.title}. ${step.status === 'done' ? 'Done. ' : ''}${step.subtitle}`}
+          style={[stepStyles.row, i < steps.length - 1 && stepStyles.divider, step.disabled && stepStyles.muted]}
+        >
+          <View
+            style={[
+              stepStyles.circle,
+              step.status === 'current' && { backgroundColor: colors.ink },
+              step.status === 'done' && { backgroundColor: colors.goodTint },
+            ]}
+          >
+            {step.status === 'done' ? (
+              <Check size={16} color={colors.good} />
+            ) : (
+              <Text style={[stepStyles.n, step.status === 'current' && { color: colors.surface }]}>{step.n}</Text>
+            )}
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={stepStyles.title}>{step.title}</Text>
+            <Text style={[stepStyles.subtitle, step.status === 'done' && { color: colors.good }]}>{step.subtitle}</Text>
+          </View>
+          {step.disabled ? null : <ChevronRight size={18} color={colors.inkMuted} />}
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
+const stepStyles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: space.m, paddingVertical: space.m, minHeight: size.touch },
+  divider: { borderBottomWidth: 1, borderBottomColor: colors.divider },
+  muted: { opacity: 0.5 },
+  circle: { width: 28, height: 28, borderRadius: 14, backgroundColor: colors.divider, alignItems: 'center', justifyContent: 'center' },
+  n: { ...typeTokens.small, fontFamily: typeTokens.bodyStrong.fontFamily, color: colors.ink },
+  title: { ...typeTokens.bodyStrong, color: colors.ink },
+  subtitle: { ...typeTokens.small, color: colors.inkMuted },
+});

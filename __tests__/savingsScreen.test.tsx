@@ -59,6 +59,8 @@ const mockFunds = [
   mockFund('misc', 'Misc', 1),
 ];
 
+const mockTopUps: { fundId: string; amountPaise: number; month: string }[] = [];
+jest.mock('../src/db/upcoming', () => ({ topUpsFor: () => mockTopUps }));
 jest.mock('../src/db/savings', () => ({
   householdMonths: () => ['2026-11'],
   savingsState: jest.fn(
@@ -79,6 +81,7 @@ const household = require('../src/db/household') as Record<string, jest.Mock>;
 
 beforeEach(() => {
   mockStore.allocation = null;
+  mockTopUps.length = 0;
   jest.clearAllMocks();
 });
 
@@ -142,4 +145,15 @@ it('confirm writes one allocation, then Undo removes it', async () => {
   await fireEvent.press(screen.getByText('Undo'));
   expect(household.deleteItem).toHaveBeenCalledWith('alloc-1');
   expect(await screen.findByText('Add ₹22,450 to funds')).toBeTruthy();
+});
+
+it('an extra top-up comes off the top before the split (M6 fix 2)', async () => {
+  mockTopUps.push({ fundId: 'vehicle', amountPaise: mockR(6000), month: '2026-11' });
+  await render(<SavingsScreen />);
+  expect(screen.getByText(/Includes the ₹6,000 extra top-up for Vehicle maintenance/)).toBeTruthy();
+  // ₹16,450 split by weight: Vacation 3/17 → ₹2,903 + remainder.
+  expect(shareOf('Total')).toHaveTextContent(/₹22,450/);
+  await fireEvent.press(screen.getByText('Add ₹22,450 to funds'));
+  const data = household.addAllocation.mock.calls[0][0];
+  expect(data.shares.reduce((t: number, s: { sharePaise: number }) => t + s.sharePaise, 0)).toBe(mockR(16450));
 });

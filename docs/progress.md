@@ -157,3 +157,17 @@ Still open:
 - Partner doesn't see refunds netted into Ours totals yet.
 - Fund detail "edit" can't change a fund's kind; delete is "Archive".
 - Upcoming costs, shortfall and fixes: M6.
+
+## M6 · Plan ahead and the ritual — DONE except the raise-weight question (6 Dec 2026, phones not checked)
+
+- Pure logic with tests: `src/domain/projection.ts` (logic §5: months until due, monthly estimate from recent allocations, projected balance, shortfall, raise-weight effect, paid detection, yearly roll-over), `src/domain/plan.ts` (shortfall, fix and agenda copy), `src/domain/reminder.ts` (first/last Sunday or the 1st, at an hour), `src/domain/home.ts` (step subtitles).
+- Data: upcoming costs, agenda notes and the reminder setting are shared household items; `src/db/upcoming.ts` (plan state, shortfalls, Raise weight / Add once with Undo, auto mark-as-paid), `src/db/agenda.ts`, `src/db/home.ts`. Real-SQLite tests: the §5 worked example is "₹6,000 short" on Funds, Home and Agenda, and Add once clears it.
+- Screens: Funds (shortfall cards with both fixes and Undo, "Coming up", add/edit/delete a cost with seeded suggestions), Savings (extra top-ups shown and taken out before the split), Home (steps from the database, shortfall banner, household spend card, first-run, nothing-imported and all-done states, pair banner), Agenda (4 steps, progress, leave confirm, decision note, Done), Settings › Money Date reminder (local notifications, the next 12 scheduled).
+
+- Browser test (two "phones" + mock server): Home first run, nothing imported, imported; add car insurance ₹24,000 due 03/2027 on Vehicle maintenance → Funds and Home show the shortfall; Agenda 4 steps with "· low", decision saved, Done; Raise weight → Covered, Undo; Add once → Covered and Home banner gone; phone B sees the cost, the top-up and "Edited by Partner". Found and fixed one bug with a regression test: after Raise weight the shortfall card kept the old number (allocations now record the weights they were split with, so projections follow a weight change).
+
+Verification: `npm test` 355/355, typecheck and lint clean (3 old warnings).
+
+Still open:
+- **Spec question for the owner:** on the §5 worked example, "Raise weight to 3" cuts the shortfall from ₹6,000 to about ₹2,700; only "Add ₹6,000 once" clears it. The M6 "Done when" says both fixes clear it. The screen shows the honest number ("Still ₹x short by March").
+- Notifications not tested on a phone.

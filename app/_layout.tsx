@@ -16,7 +16,9 @@ import { useDatabaseReady } from '../src/db/ready';
 import migrations from '../src/db/migrations/migrations';
 import { describeMigrationError } from '../src/db/migrationError';
 import { PdfWebView } from '../src/import/pdfWebView';
-import { startSync } from '../src/sync/runtime';
+import { onSyncChange, startSync } from '../src/sync/runtime';
+import { getSettings } from '../src/db/household';
+import { scheduleReminders } from '../src/notify/reminders';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -43,6 +45,16 @@ function AppWithDatabase() {
       seedCategories();
       // Only does anything once this phone is in a household.
       void startSync();
+      // Reminder is a shared setting: schedule now and whenever the partner changes it.
+      let scheduled = JSON.stringify(getSettings().reminder);
+      void scheduleReminders(getSettings().reminder ?? null);
+      return onSyncChange(() => {
+        const next = JSON.stringify(getSettings().reminder);
+        if (next !== scheduled) {
+          scheduled = next;
+          void scheduleReminders(getSettings().reminder ?? null);
+        }
+      });
     }
   }, [migrationsState.success]);
 
