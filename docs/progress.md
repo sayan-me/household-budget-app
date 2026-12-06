@@ -1,0 +1,100 @@
+# Money Date progress
+
+## M1 · Foundation — DONE
+
+- Scaffolded Expo SDK 58 + React Native 0.88 + TypeScript strict + Expo Router + ESLint + Jest.
+  - Added scripts: `npm test`, `npm run typecheck`, `npm run lint`, `npx expo start`.
+  - Required Node 22.13+; installed via nvm.
+- Created `src/theme/tokens.ts` copied from `docs/design/tokens.ts`.
+- Built shared UI components in `src/components/index.tsx`:
+  `Screen`, `Card`, `Row`, `Button`, `Chip`, `ScopePill`, `ScopeButton`, `SegmentedControl`, `Banner`, `MoneyText`, `WeightDots`, plus `Switch`.
+- Implemented Expo Router route tree matching `docs/design/navigation.md`:
+  - `(onboarding)`: welcome, household, show-code, scan, paired.
+  - `(tabs)`: Home, Review, Spending, Funds with 4-tab bar and tab icons.
+  - `import`, `savings`, `agenda`, `upcoming/new`, `funds/[fundId]`, `settings/*` placeholders.
+- Set up `expo-sqlite` + Drizzle ORM:
+  - Schema in `src/db/schema.ts` for `accounts`, `transactions`, `merchant_rules`, `categories`, `loans`.
+  - Initial migration in `src/db/migrations/0000_initial.ts`.
+  - Database bootstrap + category seed in `src/db/index.ts`.
+- Implemented `src/domain/money.ts` with `formatINR` (Indian grouping, real minus sign, optional decimals/sign) and unit tests covering `logic.md` worked examples.
+
+Verification:
+- `npm test` — 7/7 passing.
+- `npm run typecheck` — no errors.
+- `npm run lint` — no errors.
+- `npx expo-doctor` — 20/20 checks passed.
+
+Next: M2 · Import.
+
+## M2 · Import — DONE
+
+- Format detection by extension + magic bytes; encryption detection for XLSX (OLE/CFB + `EncryptionInfo`) and PDF (`/Encrypt`).
+- Header-row detection, preamble/asterisk/footer skipping, column guessing (`src/import/table.ts`).
+- Parsers: PapaParse CSV, SheetJS XLS/XLSX, pdf.js text extraction + HDFC card row parser (rupee `C`, `+ C` credit, wrapped GST lines, cardholder/section noise filtering).
+- Normalisation to ISO dates + integer paise, sha256 dedupe hash, `dedupeRows` with skip counts.
+- Import list, unlock (SecureStore `stmtpw.<bankId>` saved passwords + bank hints), and column-mapping screens wired through a Zustand pending-import store; per-account/per-format mapping persisted in `accounts.column_mapping_json`.
+- Add-account form so the flow is usable end to end.
+
+Verification:
+- `npm test` — 21/21 passing (CSV/XLS/XLSX fixture parity, all 13 PDF rows incl. wrapped GST + international, locked PDF `test1234`, dedupe twice = 0 new rows, cross-account no-dedupe).
+- `npm run typecheck`, `npm run lint` — clean.
+
+Next: M3 · Classify and review.
+
+## M1/M2 independent-review fixes — DONE (4 Dec 2026)
+
+An independent review (`m1-m2-review.md`) found M2 was not actually done. All 14 fix items are now implemented on branch `feature/m1-m2-foundation` in small commits:
+
+1. **H1 data loss fixed**: dedupe hash now includes an occurrence index (nth identical row in the file) and card `hh:mm`; genuine duplicate payments in one file are both kept, re-import still adds 0.
+2. **H2 Excel dates fixed**: real Excel date cells no longer end the table early; serials decode via `SSF.parse_date_code` (no timezone arithmetic). `npm run test:ist` runs the suite under `TZ=Asia/Kolkata`.
+3. **H3 encrypted Excel**: now shows an honest "can't open yet, download CSV/unprotected Excel" message instead of a broken unlock. New synthetic fixture `hdfc_savings_sample_locked.xlsx` (`test1234`), incl. UTF-16LE `EncryptionInfo` detection.
+4. **H4/M0 PDF**: pdf.js runs in a hidden `react-native-webview` with bundled assets and password support; `pdfExtract.native.ts` keeps pdf.js out of Hermes. Per-format spike table recorded in `docs/decisions.md`.
+5. **H5 privacy**: picked statement cache copies are deleted in a `finally`; pending bytes/parsed tables are cleared after import or on returning to the list. Test asserts `deleteAsync`.
+6. **H6 SheetJS**: upgraded to 0.20.3 from the official CDN; the high-severity audit advisory is gone.
+7. Saved-passwords screen (Clear per bank / Clear all) and real Settings navigation.
+8. Home steps link to `/import`, review, savings, agenda.
+9. Import copy/states aligned with `screens.md` §3 (month title, ✓ Done, EMI sub-line, Reading…, per-bank hint label, two-line remember toggle, 5-attempt fallback, last-4 mismatch warning, Windows-1252 CSV fallback).
+10. Unlock shows "wrong password" only for genuine `PasswordException`s; other errors surface as import failures.
+11. Real `drizzle-kit` migrations applied with `useMigrations` before the router Stack renders (no more first-frame "no such table").
+12. Exact fixture assertions (395 rows, 392 debits, 3 credits), db-layer re-import test, and component render tests (Button, ScopePill, SegmentedControl).
+13. Cleanup: removed unused `expo-crypto`, tokens replace hard-coded colours/sizes, `.nvmrc` + `engines`, `importRows` runs in one transaction, fake Home shortfall banner removed, `expo install --fix` applied.
+
+Verification: `npm test` 35/35, `npm run test:ist` 35/35, `npm run typecheck` and `npm run lint` clean.
+
+Still open:
+- On-device checks need a phone/emulator: the WebView PDF bridge (plain + locked PDF), and the general "app runs on iOS/Android simulators" check. No real statements have been tested; owner dry run remains.
+- Encrypted Excel is intentionally unsupported (clear fallback message) until a decryption option is chosen.
+- M3 (classify/review) has only `src/domain/merchantKey.ts` drafted; the rest is not started.
+
+Next: M3 · Classify and review.
+
+## Fix: "Couldn't open the local database" on iPhone (5 Dec 2026)
+
+Phones that ran a build before the drizzle-kit switch already had the tables but no `__drizzle_migrations` rows, so migration 0000 re-ran and SQLite refused `CREATE TABLE accounts`. `adoptLegacySchema` now records 0000 as applied on such databases before `useMigrations` runs (5 unit tests). The error screen shows the underlying SQLite message. `DEFAULT false` was not the cause: expo-sqlite bundles SQLite 3.53.3. Verification: `npm test` 40/40, typecheck and lint clean. Still needs an on-device check on the phone that hit it.
+
+## Review cards with real details + clearer column mapping (5 Dec 2026)
+
+Owner asked to see date, vendor and more on Review cards, and a warning when those columns aren't mapped.
+- `src/domain/narration.ts` (+ tests): payee, UPI note and channel from HDFC narrations (UPI incl. masked and dashed payees, ACH, SI, NEFT/RTGS/IMPS, FT, POS, card bill, RD, ATM, reversal, card-PDF city stripping).
+- `src/domain/review.ts` (+ tests) and `src/db/review.ts`: queue split (₹200 batch / Needs you), short dates, commit/undo.
+- `app/(tabs)/review.tsx`: placeholder replaced with the real screen (batch with list + ✕, Needs-you card with date · account · channel, note, hint, Show bank text, category chips, Mine/Ours/Ignore, Undo, done and empty states).
+- `mappingProblems` in `src/import/table.ts` (+ tests) and the mapping screen show which column is missing.
+
+Verification: `npm test` 73/73 and `npm run test:ist` green on Node 22.13.1 (`.nvmrc`; the system Node 18 fails the two PDF tests because pdf.js needs `Promise.withResolvers`), typecheck and lint clean. Not yet checked on a phone.
+Still open in M3: classifier, merchant memory (Pre-filled section, rule writes), fund select, loans.
+
+## Custom categories and free labels from Review (5 Dec 2026)
+
+- "+ New" chip on category lists creates a category on the spot (`checkNewCategory`, `addCategory`).
+- Free labels (e.g. "Goa trip"): `labels` + `transaction_labels` tables, migration `0001_labels`, multi-select chips with "+ New" on Needs-you cards and the batch; saved with the commit, cleared by Undo.
+Verification: `npm test` 77/77 on Node 22.13.1, typecheck and lint clean. Not yet checked on a phone. Still open: showing/filtering labels on the Spending screen.
+
+## Regression tests for this session's fixes (5 Dec 2026)
+
+- `src/db/migrations.test.ts`: real SQLite (`node:sqlite`) + Drizzle's expo migrator over the real `.sql` files: fresh install, re-run no-op, tables match `schema.ts`, the pre-drizzle phone crash without the fix and recovery with `adoptLegacySchema` (data kept, 0001 applied), every migration registered in `migrations.js` and the journal.
+- `src/db/migrationError.test.ts`: the database error screen shows SQLite's reason from `cause` (`describeMigrationError`, now used by `app/_layout.tsx`).
+- `src/domain/review.test.ts`: `reviewStep` puts single spends before the batch.
+- `__tests__/reviewScreen.test.tsx` (14): payee/amount/date/note on cards, raw bank text, cards before batch, exactly one Mine/Ours outside the scroll area, batch preview + "Show all", batch tag, Ignore/Undo, "+ New" category (incl. reuse and empty error), "+ New" label saved with the spend, choices reset per card, scroll-to-top per card, empty state.
+- `__tests__/mapScreen.test.tsx` (5): missing Description/Date named and import blocked, fixing clears it, numeric-Description warning.
+Mutation-checked: disabling `adoptLegacySchema`, unregistering migration 0001, dropping `scrollKey`, and swapping the review order each make tests fail.
+New standing rule in AGENTS.md hard rule 10: every fix ships with a regression test.

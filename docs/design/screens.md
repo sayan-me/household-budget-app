@@ -121,7 +121,7 @@ Tapping **Add file** opens the system document picker directly (`expo-document-p
 2. `ours` banner: "First file from this {card|account}. Tell us which column is which. We'll remember it for next time."
 3. Muted "{file name} · {n} rows found".
 4. Preview card: one column per source column, header = the file's own header text, under it a select (Date / Description / Amount / Dr / Cr / Debit / Credit / Skip), then the first 3 data rows. Horizontally scrollable if > 4 columns.
-5. Validation line: valid → `good` "✓ Looks right: {x} spends and {y} credits in the preview."; invalid → `mine` "We need a Date, an Amount and a Dr / Cr column (or separate Debit and Credit columns)."
+5. Validation line: valid → `good` "✓ Looks right: {x} spends and {y} credits in the preview."; invalid → one `mine` line per missing column, naming it: "Pick the Date column. Each spend needs its date." / "Pick the Description column (often called Narration or Details). Without it you won’t see who was paid when you sort Mine and Ours." / "Pick an Amount and a Dr / Cr column, or separate Debit and Credit columns." Non-blocking `warn` banners: "{Role} is picked for {n} columns. Keep it on one."; "The Description column looks like numbers, not names. Pick the column with payee names (often called Narration)."; "The Description column is empty in the preview. Pick the column with payee names." (owner request, 5 Dec 2026)
 6. Primary **Import {n} rows** (disabled while invalid).
 7. Muted "Rows already imported are skipped automatically."
 

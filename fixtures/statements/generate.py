@@ -119,8 +119,17 @@ def write_card_pdf(path, password=None):
     line('Page 1 of 1')
     c.save()
 
+def write_encrypted_xlsx():
+    """Encrypt the savings .xlsx with password test1234 (needs msoffcrypto-tool)."""
+    import subprocess
+    subprocess.run([
+        'msoffcrypto-tool', '-e', '-p', 'test1234',
+        str(OUT / 'hdfc_savings_sample.xlsx'), str(OUT / 'hdfc_savings_sample_locked.xlsx'),
+    ], check=True)
+
 if __name__ == '__main__':
     write_savings()
     write_card_pdf(OUT / 'hdfc_card_sample.pdf')
     write_card_pdf(OUT / 'hdfc_card_sample_locked.pdf', password='test1234')
+    write_encrypted_xlsx()
     print('fixtures written to', OUT)
