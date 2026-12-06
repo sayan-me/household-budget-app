@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Banner, Button, Card, MoneyText, Screen, WeightDots } from '../src/components';
 import { AllocationExistsError, addAllocation, deleteItem, type Fund } from '../src/db/household';
 import { householdMonths, savingsState, type SavingsState } from '../src/db/savings';
+import { topUpsFor } from '../src/db/upcoming';
 import { formatINR } from '../src/domain/money';
 import { fundDisplayName } from '../src/domain/funds';
 import { defaultMonth, monthName } from '../src/domain/months';
@@ -43,15 +44,18 @@ export default function SavingsScreen() {
     void getDeviceId().then(setDeviceId);
   }, []);
 
+  // Extra top-ups added last month come off the top (screens.md §7 fix 2).
+  const topUps = useMemo(() => topUpsFor(month), [month, state]);
+  const topUpTotal = topUps.reduce((t, x) => t + x.amountPaise, 0);
   const shares = useMemo(
     () =>
-      state && amount && amount > 0
+      state && amount && amount - topUpTotal > 0
         ? splitSavings(
-            amount,
+            amount - topUpTotal,
             state.funds.map((f) => ({ id: f.id, weight: f.data.weight, monthlyTargetPaise: f.data.monthlyTargetPaise }))
           )
         : [],
-    [state, amount]
+    [state, amount, topUpTotal]
   );
 
   if (!state) return null;
@@ -98,9 +102,16 @@ export default function SavingsScreen() {
   const status = savingsStatus(state.suggestion, amount);
 
   function confirm() {
-    if (total <= 0) return;
+    if (total <= 0 || !state) return;
     try {
-      addAllocation({ month, amountPaise: total, shares: shares.map((s) => ({ fundId: s.fundId, sharePaise: s.sharePaise })), createdBy: deviceId });
+      const weights = new Map(state.funds.map((f) => [f.id, f.data.weight]));
+      addAllocation({
+        month,
+        amountPaise: total,
+        shares: shares.map((s) => ({ fundId: s.fundId, sharePaise: s.sharePaise, weight: weights.get(s.fundId) })),
+        totalWeight: state.funds.reduce((t, f) => t + f.data.weight, 0),
+        createdBy: deviceId,
+      });
     } catch (error) {
       if (!(error instanceof AllocationExistsError)) throw error;
       setConflict(`Partner already added ${formatINR(error.existing.data.amountPaise)} for ${monthName(month)}.`);
@@ -165,6 +176,13 @@ export default function SavingsScreen() {
         {open ? <Breakdown state={state} /> : null}
       </Card>
       {total <= 0 && amount !== null ? <Banner tone="neutral" body="Nothing to add to funds this month." /> : null}
+      {topUps.map((t) => (
+        <Banner
+          key={`${t.fundId}-${t.amountPaise}`}
+          tone="neutral"
+          body={`Includes the ${formatINR(t.amountPaise)} extra top-up for ${state.funds.find((f) => f.id === t.fundId)?.data.name ?? 'a fund'}, already in its balance. The rest is split below.`}
+        />
+      ))}
 
       <View>
         <Text style={styles.section}>Split by weight</Text>
@@ -179,7 +197,7 @@ export default function SavingsScreen() {
         })}
         <View style={[styles.shareRow, styles.totalRow]}>
           <Text style={[styles.strong, styles.flex]}>Total</Text>
-          <MoneyText paise={shares.reduce((t, s) => t + s.sharePaise, 0)} style={styles.strong} />
+          <MoneyText paise={shares.reduce((t, s) => t + s.sharePaise, 0) + (shares.length ? topUpTotal : 0)} style={styles.strong} />
         </View>
       </Card>
     </Screen>

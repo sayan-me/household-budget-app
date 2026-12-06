@@ -83,3 +83,14 @@ Remaining M0 device checks (needs a phone/emulator; none available in this envir
 - **Fund sheet import** is its own screen (pick CSV, choose Name / Weight / Target / Balance columns as chips, preview, import); "Total" rows are skipped, weights clamp to 1–3, names that already exist are skipped. Reachable from the Funds empty state and Settings › My data.
 - **Fund forms** (Add a fund, fund detail with edit and Archive) follow "Not designed yet": one screen, one primary button.
 - **Upcoming costs and shortfall cards** on Funds are M6.
+
+## M6
+
+- **Raise weight doesn't always clear a shortfall.** logic §5's own numbers leave ₹2,700 short at weight 3, so the card says "Still ₹x short by {Month}" instead of "Covered". Both fixes stay manual, each with Undo. Asked the owner.
+- **Extra top-ups** (Add ₹x once) are counted in next month's split: the Savings screen takes them out of the amount before splitting and says so in a banner. They are in the fund's balance straight away.
+- **Mark as paid** is automatic: an unpaid cost is paid when a spend from its fund within ±10% of the amount lands within a month of the due date. A yearly cost then moves on 12 months.
+- **Home months** open on the newest month the household has data for, same as Savings.
+- **Home "Nothing imported"** disables steps 2–4. The "Partner not paired" banner opens the create/join screen (show-code needs a household first).
+- **Agenda step 1** "saved" is the month's confirmed split, else the suggestion. "Paid from funds" counts shared funds only (guilt-free spending stays private). "Coming up in 60 days" = due this month or the next two.
+- **Agenda leave confirm** is an inline card ("Leave the Money Date? Your place isn't saved." · Stay / Leave), new copy. The Done screen without a reminder says "Set a reminder in Settings for next month." (new copy).
+- **Reminder notification copy** is new: "Money Date tonight" / "15 minutes together: import, review, split, talk." Each phone schedules its own next 12 reminders when the shared setting changes. Web has no notifications.

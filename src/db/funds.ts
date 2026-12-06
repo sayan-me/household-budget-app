@@ -86,7 +86,7 @@ export interface FundView {
   /** null when it's the partner's guilt-free fund ("Private"). */
   balancePaise: number | null;
   overdrawn: boolean;
-  allocations: { month: string; sharePaise: number }[];
+  allocations: { month: string; sharePaise: number; weight?: number; totalWeight?: number }[];
   lastWithdrawal: Withdrawal | null;
 }
 
@@ -96,7 +96,7 @@ export function fundViews(viewerId: string): FundView[] {
   const withdrawals = listWithdrawals();
   return listFunds().map((fund) => {
     const allocs = allocations
-      .flatMap((a) => a.data.shares.filter((s) => s.fundId === fund.id).map((s) => ({ month: a.data.month, sharePaise: s.sharePaise })))
+      .flatMap((a) => a.data.shares.filter((s) => s.fundId === fund.id).map((s) => ({ month: a.data.month, sharePaise: s.sharePaise, weight: s.weight, totalWeight: a.data.totalWeight })))
       .sort((a, b) => b.month.localeCompare(a.month));
     const mine = withdrawals.filter((w) => w.fundId === fund.id);
     const isGuiltFree = fund.data.kind === 'guilt_free';

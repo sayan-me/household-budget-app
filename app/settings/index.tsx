@@ -7,6 +7,7 @@ import { getSettings, setSettings } from '../../src/db/household';
 import { householdMonths } from '../../src/db/savings';
 import { oursView } from '../../src/db/spending';
 import { defaultMonth } from '../../src/domain/months';
+import { reminderLabel, type Reminder } from '../../src/domain/reminder';
 import { myRatio, settleSettingsLine } from '../../src/domain/spending';
 import { getDeviceId } from '../../src/sync/household';
 import { listLoans, type Loan } from '../../src/db/loans';
@@ -25,6 +26,7 @@ export default function SettingsScreen() {
   const [me, setMe] = useState<string | null>(null);
   const [ratio, setRatio] = useState<number | null>(null);
   const [settleLine, setSettleLine] = useState<string | null>(null);
+  const [reminder, setReminder] = useState<Reminder | null>(null);
   const month = defaultMonth(householdMonths(), new Date());
   useFocusEffect(
     useCallback(() => {
@@ -45,6 +47,7 @@ export default function SettingsScreen() {
       if (!me) return;
       const refresh = () => {
         setRatio(myRatio(getSettings(), me));
+        setReminder(getSettings().reminder ?? null);
         setSettleLine(settleSettingsLine(oursView(month, me).settle, month));
       };
       refresh();
@@ -135,6 +138,11 @@ export default function SettingsScreen() {
 
       <Text style={styles.heading}>Money Date</Text>
       <Card variant="list">
+        <Row
+          title="Money Date reminder"
+          subtitle={reminder ? reminderLabel(reminder) : 'Off'}
+          onPress={() => router.push('/settings/reminder')}
+        />
         <Row title="Import statements" onPress={() => router.push('/import')} divider={false} />
       </Card>
 

@@ -8,9 +8,10 @@ import { getDb } from './index';
 import { notifyLocalChange } from './changes';
 import { householdItems, syncMeta } from './schema';
 import { randomId } from '../sync/random';
+import { DEFAULT_REMINDER, type Reminder } from '../domain/reminder';
 
-export type HouseholdType = 'fund' | 'allocation' | 'topup' | 'settings';
-export const HOUSEHOLD_TYPES: readonly HouseholdType[] = ['fund', 'allocation', 'topup', 'settings'];
+export type HouseholdType = 'fund' | 'allocation' | 'topup' | 'settings' | 'upcoming_cost' | 'agenda_note';
+export const HOUSEHOLD_TYPES: readonly HouseholdType[] = ['fund', 'allocation', 'topup', 'settings', 'upcoming_cost', 'agenda_note'];
 
 export type FundKind = 'normal' | 'guilt_free';
 
@@ -30,14 +31,37 @@ export interface FundData {
 export interface AllocationData {
   month: string; // YYYY-MM
   amountPaise: number;
-  shares: { fundId: string; sharePaise: number }[];
+  /** weight = the fund's weight when split; lets projections follow a later weight change. */
+  shares: { fundId: string; sharePaise: number; weight?: number }[];
+  /** Sum of all weights when split (missing on older allocations). */
+  totalWeight?: number;
   createdBy: string;
 }
 
 export interface TopUpData {
   fundId: string;
   amountPaise: number;
+  /** The split it is counted in (the month after it was added). */
   month: string;
+  costId?: string | null;
+}
+
+export interface UpcomingCostData {
+  name: string;
+  amountPaise: number;
+  dueMonth: string;
+  repeat: 'yearly' | 'once';
+  fundId: string | null;
+  paid: boolean;
+}
+
+export interface AgendaNoteData {
+  month: string;
+  text: string;
+  /** Device that last edited it ("Edited by Partner"). */
+  editedBy: string;
+  /** The Money Date for this month was finished. */
+  done: boolean;
 }
 
 export interface SettingsData {
@@ -45,6 +69,8 @@ export interface SettingsData {
   splitRatio: number | null;
   /** Device the ratio is "you" for; the partner sees 1 − ratio. */
   ratioOwner: string | null;
+  /** Monthly Money Date reminder; null = off. Missing in older items → default on. */
+  reminder?: Reminder | null;
 }
 
 export interface Item<T> {
@@ -169,7 +195,8 @@ export function addAllocation(data: AllocationData): string {
 // ---- Settings ------------------------------------------------------------
 
 export function getSettings(): SettingsData {
-  return getItem<SettingsData>(SETTINGS_ID)?.data ?? { splitRatio: null, ratioOwner: null };
+  const data = getItem<SettingsData>(SETTINGS_ID)?.data ?? { splitRatio: null, ratioOwner: null };
+  return { ...data, reminder: data.reminder === undefined ? DEFAULT_REMINDER : data.reminder };
 }
 
 export function setSettings(patch: Partial<SettingsData>): void {

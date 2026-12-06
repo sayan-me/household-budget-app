@@ -128,10 +128,10 @@ Work top to bottom. Each step ends with tests passing and a short note in `docs/
 - **Done when:** the worked examples in `logic.md` §2, §3, §6 are passing unit tests and render exactly on screen.
 
 ### M6 · Plan ahead and the ritual
-- [ ] Upcoming costs CRUD + seeded suggestions; projection + shortfall + two fixes + mark-as-paid (logic §5).
-- [ ] Home screen per §2 (step statuses, shortfall banner).
-- [ ] Agenda per §8 with decision notes history.
-- [ ] Monthly reminder notification; Settings per §9.
+- [x] Upcoming costs CRUD + seeded suggestions; projection + shortfall + two fixes + mark-as-paid (logic §5).
+- [x] Home screen per §2 (step statuses, shortfall banner).
+- [x] Agenda per §8 with decision notes history.
+- [x] Monthly reminder notification; Settings per §9.
 - **Done when:** logic §5 worked example shows "₹6,000 short" on Funds, Home and Agenda; both fixes clear it.
 
 ### M7 · Safety net and ship
