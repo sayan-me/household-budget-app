@@ -53,6 +53,19 @@ export function listUnreviewed(): ReviewRow[] {
   }));
 }
 
+/**
+ * How many rows are waiting in Review. Uses the same filter as the Review
+ * screen, so the Import screen's "Next: review N spends" can't count card
+ * bills, transfers or loan EMIs that never show up there.
+ */
+export function countUnreviewed(): number {
+  return getDb()
+    .select({ id: transactions.id })
+    .from(transactions)
+    .where(and(REVIEWABLE, isNull(transactions.reviewedAt)))
+    .all().length;
+}
+
 export function countReviewed(): number {
   return getDb()
     .select({ id: transactions.id })

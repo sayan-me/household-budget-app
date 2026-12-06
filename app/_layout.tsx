@@ -12,6 +12,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { useMigrations } from 'drizzle-orm/expo-sqlite/migrator';
 
 import { getDb, seedCategories } from '../src/db';
+import { useDatabaseReady } from '../src/db/ready';
 import migrations from '../src/db/migrations/migrations';
 import { describeMigrationError } from '../src/db/migrationError';
 import { PdfWebView } from '../src/import/pdfWebView';
@@ -19,6 +20,12 @@ import { PdfWebView } from '../src/import/pdfWebView';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // Always true on phones; on the web test build, waits for SQLite's worker.
+  const ready = useDatabaseReady();
+  return ready ? <AppWithDatabase /> : null;
+}
+
+function AppWithDatabase() {
   const [loaded, error] = useFonts({
     Inter_400Regular,
     Inter_500Medium,

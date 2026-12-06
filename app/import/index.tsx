@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { Button, Card, Screen } from '../../src/components';
 import { getDb } from '../../src/db';
+import { countUnreviewed } from '../../src/db/review';
 import { accounts, transactions } from '../../src/db/schema';
 import { pickStatementFile } from '../../src/import/file';
 import { parseStatement, PasswordRequiredError } from '../../src/import/importStatement';
@@ -39,12 +40,7 @@ export default function ImportIndexScreen() {
       })
     );
 
-    const unreviewed = db
-      .select({ count: sql<number>`count(*)` })
-      .from(transactions)
-      .where(and(isNull(transactions.reviewedAt), eq(transactions.direction, 'debit')))
-      .get();
-    setUnreviewedCount(unreviewed?.count ?? 0);
+    setUnreviewedCount(countUnreviewed());
   }, [clearPending]);
 
   useFocusEffect(

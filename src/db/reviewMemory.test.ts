@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 
 import { openRealDb, type RealDb } from './testing/realDb';
 import { accounts, categories, merchantRules, transactions } from './schema';
-import { acceptPrefilled, commitReview, listAutoSorted, listUnreviewed, sendToReview, undoReview } from './review';
+import { acceptPrefilled, commitReview, countUnreviewed, listAutoSorted, listUnreviewed, sendToReview, undoReview } from './review';
 import { importRows } from '../import/persist';
 import { fixtureRows } from '../import/testing/fixtures';
 import { splitReviewQueue } from '../domain/review';
@@ -110,6 +110,19 @@ describe('merchant memory', () => {
 
     undoReview(undo);
     expect(mockDb.select().from(merchantRules).where(eq(merchantRules.merchantKey, 'swiggy.payu@hdfcbank')).get()?.scope).toBe('ours');
+  });
+});
+
+describe('countUnreviewed', () => {
+  // Bug (found in the browser test, 6 Dec 2026): Import's "Next: review N
+  // spends" counted every unreviewed debit, including the card bill, own
+  // transfer and loan EMI that never reach Review.
+  it('counts only rows the Review screen will show', async () => {
+    const rows = (await fixtureRows('hdfc_savings_sample.csv')).filter((r) => r.date < '2026-09-01');
+    await importRows(accountId, rows);
+    const debits = rows.filter((r) => r.direction === 'debit').length;
+    expect(countUnreviewed()).toBe(listUnreviewed().length);
+    expect(countUnreviewed()).toBe(debits - 3);
   });
 });
 
