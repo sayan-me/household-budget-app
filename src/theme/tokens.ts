@@ -11,6 +11,7 @@ export const colors = {
   border: '#E4E2DC',
   borderStrong: '#D6D3CB',
   divider: '#EEEDE8',
+  scrim: 'rgba(26, 26, 24, 0.35)', // behind sheets (ink at 35%)
 
   ours: '#1D4ED8',
   oursTint: '#E8EEFD',

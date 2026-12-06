@@ -1,5 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
 import { X } from 'lucide-react-native';
 
@@ -558,28 +559,7 @@ function NameChips({
   onRenamed: (from: string, to: string) => void;
   onRemoved: (name: string) => void;
 }) {
-  const [editing, setEditing] = useState<Category | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState('');
-  const [error, setError] = useState<string | null>(null);
-
-  function save() {
-    const result = onCreate(draft);
-    if ('error' in result) {
-      setError(result.error);
-      return;
-    }
-    onCreated(result.item.name);
-    setAdding(false);
-    setDraft('');
-    setError(null);
-  }
-
-  function cancel() {
-    setAdding(false);
-    setDraft('');
-    setError(null);
-  }
+  const [sheet, setSheet] = useState<{ mode: 'add' } | { mode: 'edit'; item: Category } | null>(null);
 
   return (
     <View>
@@ -590,46 +570,108 @@ function NameChips({
             label={c.name}
             selected={isSelected(c.name)}
             onPress={() => onPress(c.name)}
-            onLongPress={
-              editor.canEdit(c)
-                ? () => {
-                    setAdding(false);
-                    setEditing(c);
-                  }
-                : undefined
-            }
+            onLongPress={editor.canEdit(c) ? () => setSheet({ mode: 'edit', item: c }) : undefined}
             longPressLabel="Rename or delete"
           />
         ))}
-        {!adding ? (
-          <Chip
-            label="+ New"
-            selected={false}
-            onPress={() => {
-              setEditing(null);
-              setAdding(true);
-            }}
-          />
-        ) : null}
+        <Chip label="+ New" selected={false} onPress={() => setSheet({ mode: 'add' })} />
       </View>
-      {items.some((c) => editor.canEdit(c)) && !editing ? (
+      {items.some((c) => editor.canEdit(c)) ? (
         <Text style={styles.caption}>Hold a {noun} to rename or delete it.</Text>
       ) : null}
-      {editing ? (
-        <EditPanel
-          key={editing.id}
-          item={editing}
-          noun={noun}
-          editor={editor}
-          onDone={(change) => {
-            if (change?.kind === 'renamed') onRenamed(editing.name, change.name);
-            if (change?.kind === 'removed') onRemoved(editing.name);
-            setEditing(null);
+      {sheet ? (
+        <NameSheet
+          key={sheet.mode === 'edit' ? `edit-${sheet.item.id}` : 'add'}
+          title={sheet.mode === 'edit' ? `Edit ${noun} “${sheet.item.name}”` : `New ${noun}`}
+          initial={sheet.mode === 'edit' ? sheet.item.name : ''}
+          inputLabel={sheet.mode === 'edit' ? `Rename ${noun}` : placeholder}
+          placeholder={placeholder}
+          saveLabel={sheet.mode === 'edit' ? 'Save' : addLabel}
+          deleteWarning={
+            sheet.mode === 'edit'
+              ? noun === 'category'
+                ? `Delete “${sheet.item.name}”? Spends in it move to ${FALLBACK_CATEGORY}.`
+                : `Delete “${sheet.item.name}”? It comes off every spend.`
+              : null
+          }
+          onSave={(text) => {
+            if (sheet.mode === 'add') {
+              const result = onCreate(text);
+              if ('error' in result) return result.error;
+              onCreated(result.item.name);
+            } else {
+              const result = editor.rename(sheet.item.id, text);
+              if ('error' in result) return result.error;
+              onRenamed(sheet.item.name, result.item.name);
+            }
+            setSheet(null);
+            return null;
           }}
+          onDelete={
+            sheet.mode === 'edit'
+              ? () => {
+                  editor.remove(sheet.item.id);
+                  onRemoved(sheet.item.name);
+                  setSheet(null);
+                }
+              : null
+          }
+          onCancel={() => setSheet(null)}
         />
       ) : null}
-      {adding ? (
-        <View style={styles.newCategory}>
+    </View>
+  );
+}
+
+/**
+ * The name box for "+ New" and for renaming, in a small sheet pinned to the
+ * TOP of the screen. The keyboard rises from the bottom, so a box up here can
+ * never be covered, whatever the phone, keyboard height or scroll position
+ * (owner bug, 6 Dec 2026: the inline box sat under the iPhone keyboard).
+ */
+function NameSheet({
+  title,
+  initial,
+  inputLabel,
+  placeholder,
+  saveLabel,
+  deleteWarning,
+  onSave,
+  onDelete,
+  onCancel,
+}: {
+  title: string;
+  initial: string;
+  inputLabel: string;
+  placeholder: string;
+  saveLabel: string;
+  /** Shown after the first Delete tap; null hides Delete (adding). */
+  deleteWarning: string | null;
+  /** Returns an error message to show, or null when saved. */
+  onSave: (text: string) => string | null;
+  onDelete: (() => void) | null;
+  onCancel: () => void;
+}) {
+  const insets = useSafeAreaInsets();
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  function save() {
+    setError(onSave(draft));
+  }
+
+  return (
+    <Modal transparent animationType="fade" visible onRequestClose={onCancel}>
+      <View style={[styles.sheetBackdrop, { paddingTop: insets.top + space.s }]} testID="name-sheet-backdrop">
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={onCancel}
+          accessibilityRole="button"
+          accessibilityLabel="Close"
+        />
+        <View style={styles.sheet} testID="name-sheet">
+          <Text style={styles.cardTitle}>{title}</Text>
           <TextInput
             value={draft}
             onChangeText={(text) => {
@@ -644,97 +686,31 @@ function NameChips({
             returnKeyType="done"
             maxLength={40}
             style={styles.input}
-            accessibilityLabel={placeholder}
+            accessibilityLabel={inputLabel}
           />
           {error ? <Text style={styles.error}>{error}</Text> : null}
+          {confirming && deleteWarning ? <Text style={styles.error}>{deleteWarning}</Text> : null}
           <View style={styles.newCategoryActions}>
-            <Pressable onPress={cancel} style={styles.textButton} accessibilityRole="button">
+            {onDelete ? (
+              <Pressable
+                onPress={() => (confirming ? onDelete() : setConfirming(true))}
+                style={styles.textButton}
+                accessibilityRole="button"
+              >
+                <Text style={[styles.link, styles.danger]}>{confirming ? 'Yes, delete' : 'Delete'}</Text>
+              </Pressable>
+            ) : null}
+            <View style={styles.flex} />
+            <Pressable onPress={onCancel} style={styles.textButton} accessibilityRole="button">
               <Text style={styles.link}>Cancel</Text>
             </Pressable>
             <Pressable onPress={save} style={styles.textButton} accessibilityRole="button">
-              <Text style={styles.link}>{addLabel}</Text>
+              <Text style={styles.link}>{saveLabel}</Text>
             </Pressable>
           </View>
         </View>
-      ) : null}
-    </View>
-  );
-}
-
-/** Rename or delete one category/label, opened by holding its chip. */
-function EditPanel({
-  item,
-  noun,
-  editor,
-  onDone,
-}: {
-  item: Category;
-  noun: 'category' | 'label';
-  editor: Editor;
-  onDone: (change: { kind: 'renamed'; name: string } | { kind: 'removed' } | null) => void;
-}) {
-  const [draft, setDraft] = useState(item.name);
-  const [error, setError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
-
-  function save() {
-    const result = editor.rename(item.id, draft);
-    if ('error' in result) {
-      setError(result.error);
-      return;
-    }
-    onDone({ kind: 'renamed', name: result.item.name });
-  }
-
-  function remove() {
-    if (!confirming) {
-      setConfirming(true);
-      return;
-    }
-    editor.remove(item.id);
-    onDone({ kind: 'removed' });
-  }
-
-  return (
-    <View style={styles.newCategory} testID={`edit-${noun}`}>
-      <Text style={styles.label}>
-        Edit {noun} “{item.name}”
-      </Text>
-      <TextInput
-        value={draft}
-        onChangeText={(text) => {
-          setDraft(text);
-          setError(null);
-        }}
-        onSubmitEditing={save}
-        autoFocus
-        autoCapitalize="sentences"
-        returnKeyType="done"
-        maxLength={40}
-        style={styles.input}
-        accessibilityLabel={`Rename ${noun}`}
-      />
-      {error ? <Text style={styles.error}>{error}</Text> : null}
-      {confirming ? (
-        <Text style={styles.error}>
-          {noun === 'category'
-            ? `Delete “${item.name}”? Spends in it move to ${FALLBACK_CATEGORY}.`
-            : `Delete “${item.name}”? It comes off every spend.`}
-        </Text>
-      ) : null}
-      <View style={styles.newCategoryActions}>
-        <Pressable onPress={remove} style={styles.textButton} accessibilityRole="button">
-          <Text style={[styles.link, styles.danger]}>{confirming ? 'Yes, delete' : 'Delete'}</Text>
-        </Pressable>
-        <View style={styles.flex} />
-        <Pressable onPress={() => onDone(null)} style={styles.textButton} accessibilityRole="button">
-          <Text style={styles.link}>Cancel</Text>
-        </Pressable>
-        <Pressable onPress={save} style={styles.textButton} accessibilityRole="button">
-          <Text style={styles.link}>Save</Text>
-        </Pressable>
       </View>
-    </View>
+    </Modal>
   );
 }
 
@@ -787,5 +763,14 @@ const styles = StyleSheet.create({
   },
   error: { ...typeTokens.small, color: colors.mine },
   danger: { color: colors.mine },
+  sheetBackdrop: { flex: 1, backgroundColor: colors.scrim, paddingHorizontal: space.screen },
+  sheet: {
+    backgroundColor: colors.surface,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: space.l,
+    gap: space.s,
+  },
   iconButton: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
 });

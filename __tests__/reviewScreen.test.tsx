@@ -3,7 +3,7 @@
 // components and pure helpers run together.
 
 import { act, fireEvent, render, within } from '@testing-library/react-native';
-import { Keyboard, ScrollView } from 'react-native';
+import { Keyboard, ScrollView, StyleSheet } from 'react-native';
 
 import ReviewScreen from '../app/(tabs)/review';
 import { NO_CATEGORY_WARNING } from '../src/domain/review';
@@ -440,14 +440,53 @@ describe('Review screen', () => {
       });
     });
 
-    it('the rename and "+ New" boxes are inside that scroll area', async () => {
+    // Regression, second report: even with keyboard insets the inline box stayed under the
+    // iPhone keyboard. The box now lives in a sheet pinned to the top of the screen, in its own
+    // Modal window, so the keyboard (which rises from the bottom) can't reach it.
+    const ancestors = (el: unknown) => {
+      const types: string[] = [];
+      for (let n = el as { type: unknown; parent: unknown } | null; n; n = n.parent as never) types.push(String(n.type));
+      return types;
+    };
+
+    it.each([
+      ['rename', 'Rename label'],
+      ['+ New', 'New label, e.g. Goa trip'],
+    ])('the %s box opens in a top-pinned sheet, not in the scrolling card', async (how, inputLabel) => {
+      fake.labels = [{ id: 60, name: 'School van fees' }];
+      const view = await render(<ReviewScreen />);
+      if (how === 'rename') await fireEvent(view.getByRole('button', { name: 'School van fees' }), 'longPress');
+      else await fireEvent.press(view.getAllByText('+ New')[1]);
+
+      const box = view.getByLabelText(inputLabel);
+      const types = ancestors(box);
+      expect(types.indexOf('Modal')).toBeGreaterThan(-1);
+      expect(types.indexOf('Modal')).toBeLessThan(types.indexOf('RCTScrollView')); // Modal is the nearer one
+
+      const backdrop = StyleSheet.flatten(view.getByTestId('name-sheet-backdrop').props.style);
+      expect([undefined, 'flex-start']).toContain(backdrop.justifyContent); // stacks from the top
+      const sheet = StyleSheet.flatten(view.getByTestId('name-sheet').props.style);
+      expect(sheet.marginTop).not.toBe('auto');
+      expect(sheet.position).not.toBe('absolute');
+    });
+
+    it('the sheet stays open and usable while the keyboard is up', async () => {
       fake.labels = [{ id: 60, name: 'School van fees' }];
       const view = await render(<ReviewScreen />);
       await fireEvent(view.getByRole('button', { name: 'School van fees' }), 'longPress');
-      expect(within(scrollArea(view)).getByLabelText('Rename label')).toBeTruthy();
-      await fireEvent.press(view.getByText('Cancel'));
-      await fireEvent.press(view.getAllByText('+ New')[1]);
-      expect(within(scrollArea(view)).getByLabelText('New label, e.g. Goa trip')).toBeTruthy();
+      await act(async () => keyboard.emit('keyboardWillShow', { endCoordinates: { height: 336, screenY: 508 } }));
+      await fireEvent.changeText(view.getByLabelText('Rename label'), 'School van');
+      await fireEvent.press(view.getByText('Save'));
+      expect(db.renameLabel).toHaveBeenCalledWith(60, 'School van');
+      expect(view.queryByTestId('name-sheet')).toBeNull();
+    });
+
+    it('tapping outside the sheet closes it without saving', async () => {
+      const view = await render(<ReviewScreen />);
+      await fireEvent.press(view.getAllByText('+ New')[0]);
+      await fireEvent.press(view.getByRole('button', { name: 'Close' }));
+      expect(view.queryByTestId('name-sheet')).toBeNull();
+      expect(db.addCategory).not.toHaveBeenCalled();
     });
 
     it('the action bar steps aside while the keyboard is open, and comes back after', async () => {
