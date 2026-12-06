@@ -49,3 +49,8 @@ Remaining M0 device checks (needs a phone/emulator; none available in this envir
 - **Loan payout threshold ₹10,000.** Smaller credits mentioning a loan are more likely a friend paying back.
 - **"Sorted for you" covers the months being reviewed**: auto-sorted rows dated on or after the earliest row still waiting for review.
 - **Real-SQLite test helper** (`src/db/testing/realDb.ts`). Node's built-in `node:sqlite` stands in for expo-sqlite, so tests run the real Drizzle queries and migrations. It needs `StatementSync#setReturnArrays` (Node ≥ 22.16), so `.nvmrc` moved from 22.13.1 to 22.16.0.
+
+## Web build for browser testing (6 Dec 2026, owner request)
+
+- The owner asked for each milestone to be tested in a browser. Expo web is used **only as a test harness**; the product is still iOS + Android only ("no web app" stands). Added dev-only `react-dom` and `react-native-web` (the versions Expo SDK 58 pins), plus web-only files: `src/db/ready.web.ts` (waits for expo-sqlite's WebAssembly worker before the first query), `src/import/file.web.ts` (reads the picked File in memory), `src/import/pdfWebView.web.tsx` (no WebView in a browser, so no PDF import on web). `metro.config.js` adds `.wasm` assets and cross-origin-isolation headers. None of this changes the phone builds.
+- What a browser can't show: the iOS/Android keyboard, haptics, the PDF WebView bridge, SecureStore, the native date and file pickers. Those still need a phone.

@@ -4,6 +4,7 @@ import { drizzle } from 'drizzle-orm/expo-sqlite';
 import * as schema from './schema';
 import { categories } from './schema';
 import { adoptLegacySchema } from './adoptLegacySchema';
+import { DB_NAME } from './name';
 import migrations from './migrations/migrations';
 import { CATEGORY_SEED } from './categorySeed';
 
@@ -13,7 +14,7 @@ let dbInstance: ReturnType<typeof drizzle<typeof schema>> | null = null;
 
 export function getDb() {
   if (!dbInstance) {
-    const sqlite = openDatabaseSync('moneydate.db');
+    const sqlite = openDatabaseSync(DB_NAME);
     // Must run before useMigrations: see adoptLegacySchema.ts.
     adoptLegacySchema(sqlite, migrations.journal.entries[0]);
     dbInstance = drizzle(sqlite, { schema });
