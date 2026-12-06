@@ -64,3 +64,16 @@ it('a fund spend near the due month marks it paid and rolls a yearly cost on', (
   expect(autoMarkPaid()).toBe(1);
   expect(listCosts()[0]).toMatchObject({ dueMonth: '2028-03', paid: false });
 });
+
+// Review on PR 7: one spend marked two similar costs on the same fund as paid.
+it('one fund spend pays only one cost', () => {
+  addCost({ name: 'Bike insurance', amountPaise: R(24000), dueMonth: '2027-03', repeat: 'once', fundId: vehicle });
+  const accountId = mockDb.insert(accounts).values({ owner: 'me', name: 'HDFC', bankId: 'hdfc', type: 'bank' }).returning().get().id;
+  mockDb
+    .insert(transactions)
+    .values({ accountId, date: '2027-03-02', amountPaise: R(24000), direction: 'debit', description: 'ACKO INSURANCE', kind: 'spend', scope: 'ours', fundKey: vehicle, dedupeHash: 'y' })
+    .run();
+  expect(autoMarkPaid()).toBe(1);
+  const unpaid = listCosts().filter((c) => c.dueMonth === '2027-03' && !c.paid);
+  expect(unpaid.map((c) => c.name)).toEqual(['Car insurance']);
+});

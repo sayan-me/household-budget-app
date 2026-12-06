@@ -122,11 +122,16 @@ export function topUpsFor(month: string): TopUpData[] {
 /** Marks costs paid when a matching fund spend exists; yearly ones roll forward. Returns how many changed. */
 export function autoMarkPaid(): number {
   const withdrawals = listWithdrawals();
+  // One spend pays one cost (review on PR 7: a single spend marked two
+  // similar costs on the same fund as paid). Earliest due costs go first.
+  const used = new Set<number>();
   let changed = 0;
-  for (const cost of listCosts()) {
+  const costs = listCosts().sort((a, b) => a.dueMonth.localeCompare(b.dueMonth) || a.name.localeCompare(b.name));
+  for (const cost of costs) {
     if (cost.paid || !cost.fundId) continue;
-    const hit = withdrawals.find((w) => isPaidBy(cost, { fundId: w.fundId, amountPaise: w.amountPaise, date: w.date }));
-    if (!hit) continue;
+    const hit = withdrawals.findIndex((w, i) => !used.has(i) && isPaidBy(cost, { fundId: w.fundId, amountPaise: w.amountPaise, date: w.date }));
+    if (hit < 0) continue;
+    used.add(hit);
     const { id, ...data } = cost;
     updateCost(id, { ...data, ...nextDue(cost) });
     changed++;

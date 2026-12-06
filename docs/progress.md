@@ -166,7 +166,7 @@ Still open:
 
 - Browser test (two "phones" + mock server): Home first run, nothing imported, imported; add car insurance ₹24,000 due 03/2027 on Vehicle maintenance → Funds and Home show the shortfall; Agenda 4 steps with "· low", decision saved, Done; Raise weight → Covered, Undo; Add once → Covered and Home banner gone; phone B sees the cost, the top-up and "Edited by Partner". Found and fixed one bug with a regression test: after Raise weight the shortfall card kept the old number (allocations now record the weights they were split with, so projections follow a weight change).
 
-Verification: `npm test` 354/354, typecheck and lint clean (3 old warnings).
+Verification: `npm test` 355/355, typecheck and lint clean (3 old warnings).
 
 Still open:
 - **Spec question for the owner:** on the §5 worked example, "Raise weight to 3" cuts the shortfall from ₹6,000 to about ₹2,700; only "Add ₹6,000 once" clears it. The M6 "Done when" says both fixes clear it. The screen shows the honest number ("Still ₹x short by March").
