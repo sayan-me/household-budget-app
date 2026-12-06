@@ -70,7 +70,7 @@ export function applyMapping(
 }
 
 // Bank CSVs are sometimes Windows-1252 rather than UTF-8.
-function decodeCsvBytes(bytes: Uint8Array): string {
+export function decodeCsvBytes(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {

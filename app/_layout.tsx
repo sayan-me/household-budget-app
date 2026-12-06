@@ -76,6 +76,8 @@ function AppWithDatabase() {
         <Stack.Screen name="agenda" options={{ presentation: 'fullScreenModal' }} />
         <Stack.Screen name="upcoming/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="funds/[fundId]" />
+        <Stack.Screen name="funds/new" />
+        <Stack.Screen name="funds/import" />
         <Stack.Screen name="settings" />
       </Stack>
     </View>

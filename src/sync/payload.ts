@@ -5,7 +5,16 @@
 
 import { parseNarration } from '../domain/narration';
 
-export type SharedType = 'ours_txn' | 'loan' | 'fund' | 'allocation' | 'upcoming_cost' | 'agenda_note' | 'settings';
+export type SharedType =
+  | 'ours_txn'
+  | 'loan'
+  | 'fund'
+  | 'allocation'
+  | 'topup'
+  | 'contribution'
+  | 'upcoming_cost'
+  | 'agenda_note'
+  | 'settings';
 
 export interface SharedItem<T = unknown> {
   /** Stable across devices: "<deviceId>:<type>:<local id>". */
@@ -34,6 +43,8 @@ export interface OursTxnData {
   category: string | null;
   labels: string[];
   accountName: string;
+  /** "Paid from a fund?": the shared fund's id, or null. */
+  fundKey: string | null;
 }
 
 export interface TxnForSync {
@@ -48,6 +59,7 @@ export interface TxnForSync {
   categoryName: string | null;
   labels: string[];
   accountName: string;
+  fundKey: string | null;
 }
 
 export const itemId = (deviceId: string, type: SharedType, localId: number | string) => `${deviceId}:${type}:${localId}`;
@@ -75,6 +87,7 @@ export function oursTxnItem(row: TxnForSync, deviceId: string): SharedItem<OursT
       category: row.categoryName,
       labels: row.labels,
       accountName: row.accountName,
+      fundKey: row.fundKey,
     },
   };
 }
@@ -98,4 +111,35 @@ export function oursLoanItem(loan: LoanForSync, deviceId: string): SharedItem {
 /** A deletion: the row was shared before and isn't Ours any more. Carries no data. */
 export function tombstone(deviceId: string, type: SharedType, localId: number, updatedAt: string): SharedItem<null> {
   return { id: itemId(deviceId, type, localId), type, updatedAt, deleted: true, data: null };
+}
+
+/** Household-wide items (funds, allocations, top-ups, settings) as stored on the phone. */
+export interface HouseholdRow {
+  id: string;
+  type: string;
+  updatedAt: string;
+  deleted: boolean;
+  dataJson: string;
+}
+
+const HOUSEHOLD: readonly SharedType[] = ['fund', 'allocation', 'topup', 'settings'];
+
+export function householdItem(row: HouseholdRow): SharedItem {
+  if (!HOUSEHOLD.includes(row.type as SharedType)) throw new MineDataError(`a "${row.type}" item`);
+  if (row.deleted) return { id: row.id, type: row.type as SharedType, updatedAt: row.updatedAt, deleted: true, data: null };
+  const data = JSON.parse(row.dataJson) as Record<string, unknown>;
+  // A guilt-free fund's balance is its owner's business (logic §4).
+  if (row.type === 'fund' && data.kind === 'guilt_free') data.openingPaise = 0;
+  return { id: row.id, type: row.type as SharedType, updatedAt: row.updatedAt, deleted: false, data };
+}
+
+export interface ContributionData {
+  month: string;
+  /** null when no income credit was found (not confident, logic §2). */
+  contributionPaise: number | null;
+}
+
+/** The only thing about Mine spending that leaves the phone: one total per month (logic §2). */
+export function contributionItem(deviceId: string, month: string, contributionPaise: number | null, updatedAt: string): SharedItem<ContributionData> {
+  return { id: itemId(deviceId, 'contribution', month), type: 'contribution', updatedAt, deleted: false, data: { month, contributionPaise } };
 }

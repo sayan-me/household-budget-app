@@ -7,6 +7,8 @@ export interface Remembered {
   scope: Scope;
   categoryId: number | null;
   categoryName: string | null;
+  /** "Paid from a fund?" remembered for this merchant (M5). */
+  fundKey?: string | null;
 }
 
 export interface ReviewRow {
@@ -116,10 +118,22 @@ export function hintFor(row: ReviewRow): Hint {
  * The "{date} · {category}" sub-line of a pre-filled row. An ignored merchant
  * says so instead of a category.
  */
-export function prefilledSubtitle(row: ReviewRow, scope: Scope): string {
+export function prefilledSubtitle(row: ReviewRow, scope: Scope, fundName?: string | null): string {
   const what = scope === 'ignore' ? 'Ignored last time' : (row.remembered?.categoryName ?? 'Other');
-  return `${formatShortDate(row.date)} · ${what}`;
+  return `${formatShortDate(row.date)} · ${what}${fundName ? ` · from ${fundName}` : ''}`;
 }
+
+/**
+ * "Paid from a fund?" (screens.md §4): a shared fund means Ours, a guilt-free
+ * fund means Mine. A Mine spend never touches a shared fund, so nothing about
+ * it has to leave the phone (AGENTS.md rule 1).
+ */
+export function fundFitsScope(kind: 'normal' | 'guilt_free', scope: Scope): boolean {
+  return kind === 'guilt_free' ? scope === 'mine' : scope === 'ours';
+}
+
+export const FUND_NEEDS_MINE = 'Guilt-free money is always Mine. Tap Mine to save.';
+export const FUND_NEEDS_OURS = 'Spends from a shared fund are Ours, so Partner sees the fund go down. Tap Ours to save.';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

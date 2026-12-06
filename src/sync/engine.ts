@@ -26,7 +26,7 @@ export interface SyncConfig {
 }
 
 export class AllocationConflictError extends Error {
-  constructor(month: string) {
+  constructor(readonly month: string) {
     super(`Savings for ${month} were already split on the other phone.`);
     this.name = 'AllocationConflictError';
   }

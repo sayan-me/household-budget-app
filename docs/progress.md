@@ -142,3 +142,18 @@ Still open (needs the owner):
 - Approve `expo-camera`, `expo-crypto`, `qrcode-generator`.
 - Two real phones paired (camera scan, SecureStore, Realtime).
 - "Reinstall / new phone" path (member without key → scan) needs real sign-in to know you're a member.
+
+## M5 · Spending, funds, savings — DONE (6 Dec 2026, phones not checked)
+
+- Pure logic with the logic.md worked examples as tests: `src/domain/savings.ts` (§2 contribution ₹2,840 + ₹19,610 = ₹22,450; §3 split of ₹22,450 across 11 funds with Doctor capped, rounding remainder to Vacation), `src/domain/settle.ts` (§6: 50/50 ₹23,780, 60/40 ₹16,350, 70/30 ₹8,920), `src/domain/funds.ts` (§4 balance, overdrawn, guilt-free privacy), `src/domain/fundSheet.ts`, `src/domain/spending.ts`, `src/domain/months.ts`.
+- Data: `household_items` (funds, allocations, top-ups, settings) synced both ways; `transactions.fund_key`; `src/db/month.ts` (monthly totals with refunds netted, contribution inputs), `src/db/funds.ts` (balances incl. partner's Ours withdrawals), `src/db/spending.ts`, `src/db/savings.ts`.
+- Screens: Spending (Mine | Ours, month picker, guilt-free card, waiting banner, who paid, categories, loans, paid from funds, settle footer), Funds (balances, Private, Overdrawn, empty state), Add a fund, fund detail (history, edit, archive), Import funds from sheet, Savings (suggested / overridden / blank / partner-missing, breakdown, split, confirm, undo, already-confirmed, partner-confirmed-first), Settings › Who pays what, Review › "Paid from a fund?".
+- Browser test (two "phones" + mock server): sheet import of 9 funds, each phone adds its own guilt-free fund, review with funds, Savings shows the §3 worked example exactly for ₹22,450, confirm; phone B sees the same balances, "Private" for A's guilt-free fund, the confirmed split, A's Ours spends and contribution. Server held only ciphertext. Found and fixed two bugs with regression tests: B opened Savings/Spending on the wrong month (`householdMonths`), and guilt-free funds said "· You" on both phones (`fundDisplayName`).
+
+Verification: `npm test` 317/317, typecheck and lint clean.
+
+Still open:
+- Phones not checked.
+- Partner doesn't see refunds netted into Ours totals yet.
+- Fund detail "edit" can't change a fund's kind; delete is "Archive".
+- Upcoming costs, shortfall and fixes: M6.
