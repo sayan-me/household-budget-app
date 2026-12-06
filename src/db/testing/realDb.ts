@@ -12,7 +12,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 import fs from 'fs';
 import path from 'path';
-import { drizzle } from 'drizzle-orm/expo-sqlite';
+// The driver file only: the package index also loads expo-sqlite's React hooks,
+// which need expo-asset (not installed in CI).
+import { drizzle } from 'drizzle-orm/expo-sqlite/driver';
 
 import * as schema from '../schema';
 import { CATEGORY_SEED } from '../categorySeed';
