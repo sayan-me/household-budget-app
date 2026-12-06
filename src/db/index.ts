@@ -5,21 +5,9 @@ import * as schema from './schema';
 import { categories } from './schema';
 import { adoptLegacySchema } from './adoptLegacySchema';
 import migrations from './migrations/migrations';
+import { CATEGORY_SEED } from './categorySeed';
 
-const CATEGORY_SEED = [
-  'Groceries',
-  'Daily spends',
-  'Eating out',
-  'Fuel',
-  'Vehicle',
-  'Health',
-  'Shopping',
-  'Home',
-  'Utilities',
-  'Subscriptions',
-  'Fees',
-  'Other',
-];
+
 
 let dbInstance: ReturnType<typeof drizzle<typeof schema>> | null = null;
 
