@@ -107,10 +107,10 @@ Work top to bottom. Each step ends with tests passing and a short note in `docs/
 - **Done when:** all synthetic fixtures import with correct row counts and directions (unit tests), and importing the same file twice adds 0 rows.
 
 ### M3 · Classify and review
-- [ ] Classifier rules (`docs/product/mvp-spec.md` §6 + fixture README notes): transfers incl. `IB BILLPAY`/`CREDIT CARD PAYMENT`, own-account `FT`, income (`NEFT CR`, salary), loan EMI (`ACH D-`, EMI account), cash (`ATM`/`CASH WDL`), refunds (`+ C` same merchant), fees (`IGST`, `DCC`), surcharge waivers. **"EMI" prefix alone is not card EMI.** One test per rule.
-- [ ] Merchant key: UPI → VPA; card → description minus trailing city; strip refs and digits.
-- [ ] Review screen = hybrid (`screens.md` §4): small-payments batch, pre-filled list with Accept all, then one card at a time. Merchant rules memory.
-- [ ] Loans section + EMI account flag.
+- [x] Classifier rules (`docs/product/mvp-spec.md` §6 + fixture README notes): transfers incl. `IB BILLPAY`/`CREDIT CARD PAYMENT`, own-account `FT`, income (`NEFT CR`, salary), loan EMI (`ACH D-`, EMI account), cash (`ATM`/`CASH WDL`), refunds (`+ C` same merchant), fees (`IGST`, `DCC`), surcharge waivers. **"EMI" prefix alone is not card EMI.** One test per rule.
+- [x] Merchant key: UPI → VPA; card → description minus trailing city; strip refs and digits.
+- [x] Review screen = hybrid (`screens.md` §4): small-payments batch, pre-filled list with Accept all, then one card at a time. Merchant rules memory.
+- [x] Loans section + EMI account flag.
 - **Done when:** on the synthetic savings fixture, ≥ 80% of debits are pre-filled or batched in a simulated month 2; all review copy matches the spec.
 
 ### M4 · Household sync
