@@ -12,12 +12,13 @@ import { openRealDb, type RealDb } from '../db/testing/realDb';
 import { accounts, categories, transactions } from '../db/schema';
 import { commitReview, listUnreviewed, renameCategory, undoReview } from '../db/review';
 import { addLoan } from '../db/loans';
+import { addAllocation, addFund, allocationFor, deleteItem, getPrivateOpening, listFunds, updateFund } from '../db/household';
 import { importRows } from '../import/persist';
 import { generateHouseholdKey, open } from './crypto';
 import { AllocationConflictError, SyncEngine, type LocalStore } from './engine';
 import { listPartnerItems, sqliteStore } from './localStore';
 import { MemoryServer } from './transport';
-import type { OursTxnData, SharedItem } from './payload';
+import type { ContributionData, OursTxnData, SharedItem } from './payload';
 
 let mockDb: RealDb;
 jest.mock('../db', () => ({ getDb: () => mockDb }));
@@ -60,6 +61,10 @@ async function setUp() {
     { date: '2026-09-04', description: 'UPI-GIFT SHOP-gift@ybl-HDFC0000001-111111111111-SURPRISE FOR PARTNER', amountPaise: 2500_00, direction: 'debit' },
   ]);
   const [swiggy, gift] = listUnreviewed();
+  // The month's contribution total goes out once on first sync (logic §2);
+  // send it now so each test counts only what it changes.
+  await a.engine.push();
+  server.rows.clear();
   return { server, key, a, b, swiggy, gift };
 }
 
@@ -204,5 +209,63 @@ describe('allocations: one per month (AGENTS.md M4)', () => {
     const b = new SyncEngine({ transport: server.transport(), store: memoryStore([allocation('phone-b:allocation:1', '2026-10')]), householdId: HOUSEHOLD, deviceId: 'phone-b', key });
     await a.push();
     await expect(b.push()).resolves.toBe(1);
+  });
+});
+
+describe('household items and contributions (M5)', () => {
+  it('a fund made on A appears on B, and an edit on B comes back to A', async () => {
+    const { a, b } = await setUp();
+    const id = a.on(() => addFund({ name: 'Doctor', weight: 2, monthlyTargetPaise: 2500_00, openingPaise: 1000_00, kind: 'normal', ownerId: null }));
+    await a.engine.push();
+    await b.engine.pull();
+    expect(b.on(() => listFunds()).map((f) => f.data.name)).toEqual(['Doctor']);
+    b.on(() => updateFund(id, { weight: 3 }));
+    await b.engine.push();
+    await a.engine.pull();
+    expect(a.on(() => listFunds())[0].data.weight).toBe(3);
+    // Applied remote items are not echoed back.
+    expect(await a.engine.push()).toBe(0);
+  });
+
+  it('a guilt-free opening balance stays on its owner\'s phone', async () => {
+    const { a, b } = await setUp();
+    const id = a.on(() => addFund({ name: 'Guilt-free money · You', weight: 1, monthlyTargetPaise: null, openingPaise: 4000_00, kind: 'guilt_free', ownerId: 'phone-a' }));
+    expect(a.on(() => getPrivateOpening(id))).toBe(4000_00);
+    await a.engine.push();
+    await b.engine.pull();
+    expect(b.on(() => listFunds())[0].data.openingPaise).toBe(0);
+    expect(b.on(() => getPrivateOpening(id))).toBe(0);
+  });
+
+  it('only one allocation per month: the second phone is refused', async () => {
+    const { a, b } = await setUp();
+    a.on(() => addAllocation({ month: '2026-11', amountPaise: 100_00, shares: [], createdBy: 'phone-a' }));
+    await a.engine.push();
+    b.on(() => addAllocation({ month: '2026-11', amountPaise: 200_00, shares: [], createdBy: 'phone-b' }));
+    await expect(b.engine.push()).rejects.toThrow(AllocationConflictError);
+  });
+
+  it('undoing an allocation frees the month for a new one', async () => {
+    const { a, b } = await setUp();
+    const id = a.on(() => addAllocation({ month: '2026-11', amountPaise: 100_00, shares: [], createdBy: 'phone-a' }));
+    await a.engine.push();
+    a.on(() => deleteItem(id));
+    await a.engine.push();
+    await b.engine.pull();
+    expect(b.on(() => allocationFor('2026-11'))).toBeNull();
+    b.on(() => addAllocation({ month: '2026-11', amountPaise: 200_00, shares: [], createdBy: 'phone-b' }));
+    await expect(b.engine.push()).resolves.toBe(1);
+  });
+
+  it('the partner gets one contribution total per month, re-sent only when it changes', async () => {
+    const { a, b, swiggy } = await setUp();
+    const accountId = a.on(() => a.db.select().from(accounts).get()!.id);
+    await importRows(accountId, [{ date: '2026-09-01', description: 'NEFT CR-ACME CORP-SALARY SEP', amountPaise: 50000_00, direction: 'credit' }]);
+    a.on(() => commitReview([swiggy.id], 'mine', null));
+    await a.engine.push();
+    await b.engine.pull();
+    const c = b.on(() => listPartnerItems<ContributionData>('contribution'));
+    expect(c.map((i) => i.data)).toEqual([{ month: '2026-09', contributionPaise: 50000_00 - 1074_29 }]);
+    expect(await a.engine.push()).toBe(0);
   });
 });

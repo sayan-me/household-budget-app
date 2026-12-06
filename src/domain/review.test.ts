@@ -1,5 +1,6 @@
 import {
   confirmationText,
+  fundFitsScope,
   flipScope,
   formatShortDate,
   hintFor,
@@ -161,5 +162,18 @@ describe('hintFor (screens.md §4 hint box copy)', () => {
     expect(hintFor({ ...row(1, 50000), kind: 'refund', direction: 'credit' }).text).toBe(
       "Refund we couldn't match to a purchase. Which category should it reduce?"
     );
+  });
+});
+
+describe('Paid from a fund? (M5)', () => {
+  it('shared funds go with Ours, guilt-free with Mine', () => {
+    expect(fundFitsScope('normal', 'ours')).toBe(true);
+    expect(fundFitsScope('normal', 'mine')).toBe(false);
+    expect(fundFitsScope('guilt_free', 'mine')).toBe(true);
+    expect(fundFitsScope('guilt_free', 'ours')).toBe(false);
+  });
+  it('pre-filled sub-line names the fund', () => {
+    const row = { id: 1, date: '2026-11-10', amountPaise: 100, description: 'x', accountName: 'a', remembered: { scope: 'ours' as const, categoryId: 1, categoryName: 'Health' } };
+    expect(prefilledSubtitle(row, 'ours', 'Doctor')).toBe('Tue 10 Nov · Health · from Doctor');
   });
 });

@@ -36,6 +36,7 @@ export const merchantRules = sqliteTable('merchant_rules', {
   scope: text('scope', { enum: ['mine', 'ours', 'ignore'] }).notNull(),
   categoryId: integer('category_id').references(() => categories.id),
   fundId: integer('fund_id'),
+  fundKey: text('fund_key'),
 });
 
 export const transactions = sqliteTable('transactions', {
@@ -65,6 +66,9 @@ export const transactions = sqliteTable('transactions', {
   fundId: integer('fund_id'),
   loanId: integer('loan_id').references(() => loans.id),
   linkedTxnId: integer('linked_txn_id'),
+  // "Paid from a fund?" (M5): the household item id of the fund. fund_id
+  // (integer) predates shared funds and stays unused.
+  fundKey: text('fund_key'),
   dedupeHash: text('dedupe_hash').notNull().unique(),
   reviewedAt: text('reviewed_at'),
   // Sync bookkeeping (M4): when the review tags last changed, and when they
@@ -109,4 +113,19 @@ export const sharedCache = sqliteTable('shared_cache', {
 export const syncMeta = sqliteTable('sync_meta', {
   key: text('key').primaryKey(),
   value: text('value').notNull(),
+});
+
+// Household-wide shared items that either partner can edit (M5): funds,
+// allocations, extra top-ups, settings. Same row on both phones, keyed by a
+// random id; last write wins on updated_at. Written locally with shared_at
+// null (→ outbox); items from the partner arrive with shared_at = updated_at.
+// data_json shape per type lives in src/db/household.ts.
+export const householdItems = sqliteTable('household_items', {
+  id: text('id').primaryKey(),
+  type: text('type').notNull(),
+  authorId: text('author_id').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  sharedAt: text('shared_at'),
+  deleted: integer('deleted', { mode: 'boolean' }).notNull().default(false),
+  dataJson: text('data_json').notNull(),
 });

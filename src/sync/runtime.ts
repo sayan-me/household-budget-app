@@ -2,7 +2,8 @@
 import { AppState } from 'react-native';
 
 import { onLocalChange } from '../db/changes';
-import { SyncEngine, lastSyncedAt } from './engine';
+import { dropUnsentAllocation } from '../db/household';
+import { AllocationConflictError, SyncEngine, lastSyncedAt } from './engine';
 import { getHousehold } from './household';
 import { httpTransport } from './httpTransport';
 import { sqliteStore } from './localStore';
@@ -24,6 +25,12 @@ export function getTransport(): Transport | null {
 let engine: SyncEngine | null = null;
 let stop: (() => void) | null = null;
 const listeners = new Set<() => void>();
+const conflicts = new Set<string>();
+
+/** True once after this phone's split for `month` lost to the partner's. */
+export function takeAllocationConflict(month: string): boolean {
+  return conflicts.delete(month);
+}
 
 /** Screens re-read sync status / partner data when this fires. */
 export function onSyncChange(listener: () => void): () => void {
@@ -39,6 +46,13 @@ async function run(what: 'push' | 'pull' | 'both') {
     else await engine.syncNow();
     for (const l of listeners) l();
   } catch (error) {
+    if (error instanceof AllocationConflictError) {
+      // Partner confirmed this month first; theirs stands (screens.md §6).
+      dropUnsentAllocation(error.month);
+      conflicts.add(error.month);
+      for (const l of listeners) l();
+      return run(what);
+    }
     // Offline or server trouble: changes stay pending and go next time.
     // Never log payloads or the household code.
     console.warn('Sync failed:', error instanceof Error ? error.name : 'error');

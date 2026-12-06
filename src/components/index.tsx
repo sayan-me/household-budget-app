@@ -754,3 +754,43 @@ const styles = StyleSheet.create({
     color: colors.ink,
   },
 });
+
+// ------------------------------------------------------------------
+// ProgressBar / SplitBar
+// ------------------------------------------------------------------
+
+interface ProgressBarProps {
+  value: number;
+  color: string;
+  track: string;
+  height?: number;
+}
+
+export function ProgressBar({ value, color, track, height = 8 }: ProgressBarProps) {
+  const clamped = Math.max(0, Math.min(1, value));
+  return (
+    <View
+      style={{ height, borderRadius: height / 2, backgroundColor: track, overflow: 'hidden' }}
+      accessibilityRole="progressbar"
+      accessibilityValue={{ min: 0, max: 100, now: Math.round(clamped * 100) }}
+    >
+      <View style={{ width: `${clamped * 100}%`, height, backgroundColor: color, borderRadius: height / 2 }} />
+    </View>
+  );
+}
+
+interface SplitBarProps {
+  parts: { value: number; color: string }[];
+  height?: number;
+}
+
+export function SplitBar({ parts, height = 10 }: SplitBarProps) {
+  const total = parts.reduce((t, p) => t + Math.max(0, p.value), 0);
+  return (
+    <View style={{ flexDirection: 'row', height, borderRadius: height / 2, overflow: 'hidden', backgroundColor: colors.divider, gap: 2 }}>
+      {total > 0
+        ? parts.map((p, i) => <View key={i} style={{ flex: Math.max(0, p.value) / total, backgroundColor: p.color }} />)
+        : null}
+    </View>
+  );
+}

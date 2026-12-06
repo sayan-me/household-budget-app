@@ -37,6 +37,7 @@ export function listUnreviewed(): ReviewRow[] {
       ruleScope: merchantRules.scope,
       ruleCategoryId: merchantRules.categoryId,
       ruleCategoryName: ruleCategory.name,
+      ruleFundKey: merchantRules.fundKey,
     })
     .from(transactions)
     .innerJoin(accounts, eq(transactions.accountId, accounts.id))
@@ -47,10 +48,12 @@ export function listUnreviewed(): ReviewRow[] {
     .orderBy(transactions.date, transactions.id)
     .all();
 
-  return rows.map(({ ruleScope, ruleCategoryId, ruleCategoryName, kind, ...row }) => ({
+  return rows.map(({ ruleScope, ruleCategoryId, ruleCategoryName, ruleFundKey, kind, ...row }) => ({
     ...row,
     kind: kind as ReviewRow['kind'],
-    remembered: ruleScope ? { scope: ruleScope, categoryId: ruleCategoryId, categoryName: ruleCategoryName } : null,
+    remembered: ruleScope
+      ? { scope: ruleScope, categoryId: ruleCategoryId, categoryName: ruleCategoryName, fundKey: ruleFundKey }
+      : null,
   }));
 }
 
@@ -167,7 +170,7 @@ type Rule = typeof merchantRules.$inferSelect;
  */
 export interface ReviewUndo {
   ids: number[];
-  categoryBefore: { id: number; categoryId: number | null }[];
+  categoryBefore: { id: number; categoryId: number | null; fundKey?: string | null }[];
   rulesBefore: { merchantKey: string; rule: Rule | null }[];
 }
 
@@ -186,9 +189,12 @@ export function commitReview(
   scope: Scope,
   categoryId: number | null,
   labelIds: number[] = [],
-  options: { remember?: boolean } = {}
+  options: { remember?: boolean; fundKey?: string | null } = {}
 ): ReviewUndo {
-  return commitEach(ids.map((id) => ({ id, scope, categoryId, remember: options.remember ?? false })), labelIds);
+  return commitEach(
+    ids.map((id) => ({ id, scope, categoryId, fundKey: options.fundKey ?? null, remember: options.remember ?? false })),
+    labelIds
+  );
 }
 
 /**
@@ -197,13 +203,16 @@ export function commitReview(
  * most recent choice wins, screens.md §4).
  */
 export function acceptPrefilled(
-  items: { id: number; scope: Scope; categoryId: number | null; flipped: boolean }[]
+  items: { id: number; scope: Scope; categoryId: number | null; fundKey?: string | null; flipped: boolean }[]
 ): ReviewUndo {
-  return commitEach(items.map((i) => ({ id: i.id, scope: i.scope, categoryId: i.categoryId, remember: i.flipped })), []);
+  return commitEach(
+    items.map((i) => ({ id: i.id, scope: i.scope, categoryId: i.categoryId, fundKey: i.fundKey ?? null, remember: i.flipped })),
+    []
+  );
 }
 
 function commitEach(
-  items: { id: number; scope: Scope; categoryId: number | null; remember: boolean }[],
+  items: { id: number; scope: Scope; categoryId: number | null; fundKey: string | null; remember: boolean }[],
   labelIds: number[]
 ): ReviewUndo {
   const undo: ReviewUndo = { ids: items.map((i) => i.id), categoryBefore: [], rulesBefore: [] };
@@ -212,18 +221,24 @@ function commitEach(
   const other = otherCategoryId(db);
   const now = new Date().toISOString();
   const before = db
-    .select({ id: transactions.id, categoryId: transactions.categoryId, merchantKey: transactions.merchantKey })
+    .select({
+      id: transactions.id,
+      categoryId: transactions.categoryId,
+      fundKey: transactions.fundKey,
+      merchantKey: transactions.merchantKey,
+    })
     .from(transactions)
     .where(inArray(transactions.id, undo.ids))
     .all();
   const byId = new Map(before.map((r) => [r.id, r]));
-  undo.categoryBefore = before.map(({ id, categoryId }) => ({ id, categoryId }));
+  undo.categoryBefore = before.map(({ id, categoryId, fundKey }) => ({ id, categoryId, fundKey }));
 
   db.transaction((tx) => {
     for (const item of items) {
       const category = item.scope === 'ignore' ? null : (item.categoryId ?? other);
+      const fundKey = item.scope === 'ignore' ? null : item.fundKey;
       tx.update(transactions)
-        .set({ scope: item.scope, categoryId: category, reviewedAt: now, updatedAt: now })
+        .set({ scope: item.scope, categoryId: category, fundKey, reviewedAt: now, updatedAt: now })
         .where(eq(transactions.id, item.id))
         .run();
       for (const labelId of item.scope === 'ignore' ? [] : labelIds) {
@@ -236,7 +251,7 @@ function commitEach(
         const rule = tx.select().from(merchantRules).where(eq(merchantRules.merchantKey, key)).get() ?? null;
         undo.rulesBefore.push({ merchantKey: key, rule });
       }
-      const values = { scope: item.scope, categoryId: category };
+      const values = { scope: item.scope, categoryId: category, fundKey };
       tx.insert(merchantRules)
         .values({ merchantKey: key, ...values })
         .onConflictDoUpdate({ target: merchantRules.merchantKey, set: values })
@@ -257,6 +272,7 @@ export function undoReview(undo: ReviewUndo | number[]): void {
   if (u.ids.length === 0) return;
   const db = getDb();
   const categoryOf = new Map(u.categoryBefore.map((c) => [c.id, c.categoryId]));
+  const fundOf = new Map(u.categoryBefore.map((c) => [c.id, c.fundKey ?? null]));
   const now = new Date().toISOString();
   db.transaction((tx) => {
     tx.delete(transactionLabels).where(inArray(transactionLabels.transactionId, u.ids)).run();
@@ -264,14 +280,14 @@ export function undoReview(undo: ReviewUndo | number[]): void {
       tx.update(transactions)
         // updatedAt moves too: if this row was already shared as Ours, the
         // partner's phone must get a deletion.
-        .set({ scope: null, categoryId: categoryOf.get(id) ?? null, reviewedAt: null, updatedAt: now })
+        .set({ scope: null, categoryId: categoryOf.get(id) ?? null, fundKey: fundOf.get(id) ?? null, reviewedAt: null, updatedAt: now })
         .where(eq(transactions.id, id))
         .run();
     }
     for (const { merchantKey, rule } of u.rulesBefore) {
       if (rule) {
         tx.update(merchantRules)
-          .set({ scope: rule.scope, categoryId: rule.categoryId, fundId: rule.fundId })
+          .set({ scope: rule.scope, categoryId: rule.categoryId, fundId: rule.fundId, fundKey: rule.fundKey })
           .where(eq(merchantRules.merchantKey, merchantKey))
           .run();
       } else {

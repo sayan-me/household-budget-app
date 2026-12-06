@@ -6,7 +6,7 @@ import { act, fireEvent, render, within } from '@testing-library/react-native';
 import { Keyboard, ScrollView, StyleSheet } from 'react-native';
 
 import ReviewScreen from '../app/(tabs)/review';
-import { NO_CATEGORY_WARNING } from '../src/domain/review';
+import { FUND_NEEDS_MINE, FUND_NEEDS_OURS, NO_CATEGORY_WARNING } from '../src/domain/review';
 
 // ---- fakes ---------------------------------------------------------------
 
@@ -39,7 +39,12 @@ interface FakeRow {
   reviewed: boolean;
   merchantKey?: string;
   categoryName?: string | null;
-  remembered?: { scope: 'mine' | 'ours' | 'ignore'; categoryId: number | null; categoryName: string | null } | null;
+  remembered?: {
+    scope: 'mine' | 'ours' | 'ignore';
+    categoryId: number | null;
+    categoryName: string | null;
+    fundKey?: string | null;
+  } | null;
 }
 
 const fake = {
@@ -47,7 +52,11 @@ const fake = {
   categories: [] as { id: number; name: string }[],
   labels: [] as { id: number; name: string }[],
   sorted: [] as Record<string, unknown>[],
+  funds: [] as { id: string; data: { name: string; kind: 'normal' | 'guilt_free'; ownerId: string | null } }[],
 };
+
+jest.mock('../src/db/household', () => ({ listFunds: jest.fn(() => [...fake.funds]) }));
+jest.mock('../src/sync/household', () => ({ getDeviceId: jest.fn(async () => 'me') }));
 
 jest.mock('../src/db/review', () => ({
   listUnreviewed: jest.fn(() =>
@@ -116,6 +125,7 @@ beforeEach(() => {
   fake.categories = ['Groceries', 'Daily spends', 'Eating out', 'Other'].map((name, i) => ({ id: i + 1, name }));
   fake.labels = [];
   fake.sorted = [];
+  fake.funds = [];
   fake.rows = [
     row(1, 39500, 'UPI-GREEN LEAF CAFE-Q123456789@YBL-YESB0YBLUPI-111122223333-REMARK', '2026-09-02'),
     row(2, 110000, 'UPI-RAMESH KUMAR-RAMESHK99@OKSBI-SBIN0001234-222233334444-SCHOOL VAN'),
@@ -199,14 +209,14 @@ describe('Review screen', () => {
     await tagOurs(view);
     await tagOurs(view);
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'mine', 2, [], { remember: false });
+    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'mine', 2, [], { remember: false, fundKey: null });
     expect(view.getByTestId('review-notice')).toHaveTextContent('✓ 6 tagged as Mine · Daily spends');
   });
 
   it('Ignore and Undo work on single cards', async () => {
     const view = await render(<ReviewScreen />);
     await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ignore', null, [], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ignore', null, [], { remember: true, fundKey: null });
     expect(view.getByText('Ramesh Kumar')).toBeTruthy();
     await fireEvent.press(view.getByRole('button', { name: '← Undo' }));
     expect(db.undoReview).toHaveBeenLastCalledWith(expect.objectContaining({ ids: [1] }));
@@ -223,7 +233,7 @@ describe('Review screen', () => {
       selected: true,
     });
     await tagOurs(view);
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 104, [], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 104, [], { remember: true, fundKey: null });
   });
 
   it('reuses an existing category instead of making a twin', async () => {
@@ -233,7 +243,7 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByText('Add category'));
     expect(db.addCategory).not.toHaveBeenCalled();
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', 1, [], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', 1, [], { remember: true, fundKey: null });
   });
 
   it('shows an error for an empty category name', async () => {
@@ -250,7 +260,7 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByText('Add label'));
     expect(db.addLabel).toHaveBeenCalledWith('Goa trip');
     await tagOurs(view);
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [200], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [200], { remember: true, fundKey: null });
   });
 
   it('category and labels reset for the next card', async () => {
@@ -303,7 +313,7 @@ describe('Review screen', () => {
     expect(view.getByTestId('review-notice')).toHaveTextContent(NO_CATEGORY_WARNING);
     expect(view.getByText('Green Leaf Cafe')).toBeTruthy(); // still on the same card
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', null, [], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'mine', null, [], { remember: true, fundKey: null });
     expect(view.getByTestId('review-notice')).toHaveTextContent('✓ Green Leaf Cafe → Mine · Other');
   });
 
@@ -313,7 +323,7 @@ describe('Review screen', () => {
     await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
     expect(view.queryByText(NO_CATEGORY_WARNING)).toBeNull();
     await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [], { remember: true, fundKey: null });
   });
 
   it('the batch never warns: it always has a category', async () => {
@@ -340,7 +350,7 @@ describe('Review screen', () => {
     haptics.impactAsync.mockImplementationOnce(() => Promise.reject(new Error('not available')));
     const view = await render(<ReviewScreen />);
     await fireEvent.press(view.getByRole('button', { name: 'Ignore' }));
-    expect(db.commitReview).toHaveBeenCalledWith([1], 'ignore', null, [], { remember: true });
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'ignore', null, [], { remember: true, fundKey: null });
     expect(view.getByText('Ramesh Kumar')).toBeTruthy();
   });
 
@@ -369,7 +379,7 @@ describe('Review screen', () => {
         selected: true,
       });
       await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 50, [], { remember: true });
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 50, [], { remember: true, fundKey: null });
     });
 
     it("won't rename onto another category's name", async () => {
@@ -418,7 +428,7 @@ describe('Review screen', () => {
       expect(db.renameLabel).toHaveBeenCalledWith(60, 'Goa trip');
       await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
       await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [60], { remember: true });
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [60], { remember: true, fundKey: null });
     });
 
     it('deletes a label and takes it off the spend being reviewed', async () => {
@@ -431,7 +441,7 @@ describe('Review screen', () => {
       expect(db.deleteLabel).toHaveBeenCalledWith(60);
       await fireEvent.press(view.getByRole('button', { name: 'Groceries' }));
       await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [], { remember: true });
+      expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', 1, [], { remember: true, fundKey: null });
     });
 
     it('screen readers get the same action without a long press', async () => {
@@ -539,8 +549,8 @@ describe('Review screen: M3 merchant memory', () => {
 
     await fireEvent.press(view.getByRole('button', { name: 'Accept all 2' }));
     expect(db.acceptPrefilled).toHaveBeenCalledWith([
-      { id: 1, scope: 'mine', categoryId: 3, flipped: false },
-      { id: 2, scope: 'ours', categoryId: 1, flipped: false },
+      { id: 1, scope: 'mine', categoryId: 3, fundKey: null, flipped: false },
+      { id: 2, scope: 'ours', categoryId: 1, fundKey: null, flipped: false },
     ]);
   });
 
@@ -550,17 +560,17 @@ describe('Review screen: M3 merchant memory', () => {
     await fireEvent.press(view.getByRole('button', { name: 'Green Leaf Cafe: Mine. Tap to switch to Ours' }));
     expect(view.getByRole('button', { name: 'Green Leaf Cafe: Ours. Tap to switch to Mine' })).toBeTruthy();
     await fireEvent.press(view.getByRole('button', { name: 'Accept all 1' }));
-    expect(db.acceptPrefilled).toHaveBeenCalledWith([{ id: 1, scope: 'ours', categoryId: 3, flipped: true }]);
+    expect(db.acceptPrefilled).toHaveBeenCalledWith([{ id: 1, scope: 'ours', categoryId: 3, fundKey: null, flipped: true }]);
   });
 
   it('a single card remembers its merchant; the small batch does not', async () => {
     fake.rows = fake.rows.filter((r) => r.id === 1 || r.id >= 11);
     const view = await render(<ReviewScreen />);
     await tagOurs(view);
-    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [], { remember: true });
+    expect(db.commitReview).toHaveBeenLastCalledWith([1], 'ours', null, [], { remember: true, fundKey: null });
 
     await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
-    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'ours', 2, [], { remember: false });
+    expect(db.commitReview).toHaveBeenLastCalledWith([11, 12, 13, 14, 15, 16], 'ours', 2, [], { remember: false, fundKey: null });
   });
 
   it('a category the classifier pre-set (Fees) is already selected, so no warning', async () => {
@@ -569,7 +579,7 @@ describe('Review screen: M3 merchant memory', () => {
     const view = await render(<ReviewScreen />);
     await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
     expect(view.queryByText(NO_CATEGORY_WARNING)).toBeNull();
-    expect(db.commitReview).toHaveBeenCalledWith([1], 'mine', 9, [], { remember: true });
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'mine', 9, [], { remember: true, fundKey: null });
   });
 
   it('a payment to a phone-number VPA gets the "payment to a person" hint', async () => {
@@ -622,5 +632,45 @@ describe('Review screen: sorted for you', () => {
     await fireEvent.press(view.getByRole('button', { name: 'Review Credit card bill myself' }));
     expect(db.sendToReview).toHaveBeenCalledWith(90);
     expect(view.getByText('✓ 1 sorted for you, no action needed · hide')).toBeTruthy();
+  });
+});
+
+describe('Review screen: Paid from a fund? (M5)', () => {
+  beforeEach(() => {
+    fake.funds = [
+      { id: 'doctor', data: { name: 'Doctor', kind: 'normal', ownerId: null } },
+      { id: 'gf-me', data: { name: 'Guilt-free money · You', kind: 'guilt_free', ownerId: 'me' } },
+      { id: 'gf-them', data: { name: 'Guilt-free money · Partner', kind: 'guilt_free', ownerId: 'them' } },
+    ];
+  });
+
+  it("offers shared funds and my own guilt-free fund, never the partner's", async () => {
+    const view = await render(<ReviewScreen />);
+    expect(await view.findByText('Paid from a fund?')).toBeTruthy();
+    expect(view.getByText('No, regular spend')).toBeTruthy();
+    expect(view.getByText('Doctor')).toBeTruthy();
+    expect(view.getByText('Guilt-free money · You')).toBeTruthy();
+    expect(view.queryByText('Guilt-free money · Partner')).toBeNull();
+  });
+
+  it('a shared fund saves with Ours and passes the fund', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(await view.findByText('Doctor'));
+    await fireEvent.press(view.getByText('Groceries'));
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(view.getByText(FUND_NEEDS_OURS)).toBeTruthy();
+    expect(db.commitReview).not.toHaveBeenCalled();
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'ours', 1, [], { remember: true, fundKey: 'doctor' });
+  });
+
+  it('a guilt-free fund only saves as Mine', async () => {
+    const view = await render(<ReviewScreen />);
+    await fireEvent.press(await view.findByText('Guilt-free money · You'));
+    await fireEvent.press(view.getByText('Groceries'));
+    await fireEvent.press(view.getByRole('button', { name: 'Ours' }));
+    expect(view.getByText(FUND_NEEDS_MINE)).toBeTruthy();
+    await fireEvent.press(view.getByRole('button', { name: 'Mine' }));
+    expect(db.commitReview).toHaveBeenCalledWith([1], 'mine', 1, [], { remember: true, fundKey: 'gf-me' });
   });
 });

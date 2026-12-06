@@ -55,7 +55,7 @@ describe('merchant memory', () => {
 
     await importRows(accountId, [upi('2026-09-03', 'SWIGGY LTD', 'swiggy.payu@hdfcbank', 80, '222222222222')]);
     const [next] = listUnreviewed();
-    expect(next.remembered).toEqual({ scope: 'mine', categoryId: categoryId('Eating out'), categoryName: 'Eating out' });
+    expect(next.remembered).toEqual({ scope: 'mine', categoryId: categoryId('Eating out'), categoryName: 'Eating out', fundKey: null });
     expect(splitReviewQueue([next]).prefilled).toHaveLength(1);
   });
 
@@ -74,7 +74,7 @@ describe('merchant memory', () => {
     commitReview([a.id], 'mine', categoryId('Groceries'), [], { remember: true });
     commitReview([b.id], 'ours', categoryId('Groceries'), [], { remember: true });
     expect(mockDb.select().from(merchantRules).all()).toEqual([
-      { merchantKey: 'zeptoonline@ybl', scope: 'ours', categoryId: categoryId('Groceries'), fundId: null },
+      { merchantKey: 'zeptoonline@ybl', scope: 'ours', categoryId: categoryId('Groceries'), fundId: null, fundKey: null },
     ]);
   });
 

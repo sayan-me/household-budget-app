@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router, useFocusEffect } from 'expo-router';
@@ -23,6 +23,9 @@ import {
   renameLabel,
   undoReview,
 } from '../../src/db/review';
+import { listFunds, type Fund } from '../../src/db/household';
+import { fundDisplayName } from '../../src/domain/funds';
+import { getDeviceId } from '../../src/sync/household';
 import { checkNewCategory, checkNewLabel, checkRename, FALLBACK_CATEGORY } from '../../src/domain/categories';
 import { formatINR } from '../../src/domain/money';
 import { parseNarration } from '../../src/domain/narration';
@@ -33,6 +36,9 @@ import {
   hintFor,
   NO_CATEGORY_WARNING,
   prefilledSubtitle,
+  fundFitsScope,
+  FUND_NEEDS_MINE,
+  FUND_NEEDS_OURS,
   reviewStep,
   shouldWarnNoCategory,
   splitReviewQueue,
@@ -85,6 +91,13 @@ export default function ReviewScreen() {
   // Pre-filled rows whose pill was tapped: id → the flipped scope.
   const [flips, setFlips] = useState<Map<number, Scope>>(new Map());
   const [sorted, setSorted] = useState<AutoSortedRow[]>([]);
+  // "Paid from a fund?": shared funds plus this phone's own guilt-free fund.
+  const [funds, setFunds] = useState<Fund[]>([]);
+  const [fundKey, setFundKey] = useState<string | null>(null);
+  const [me, setMe] = useState<string | null>(null);
+  useEffect(() => {
+    void getDeviceId().then(setMe);
+  }, []);
 
   const reload = useCallback(() => {
     setRows(listUnreviewed());
@@ -92,6 +105,7 @@ export default function ReviewScreen() {
     setReviewed(countReviewed());
     setCategories(listCategories());
     setLabels(listLabels());
+    setFunds(listFunds());
   }, []);
 
   useFocusEffect(reload);
@@ -116,7 +130,12 @@ export default function ReviewScreen() {
     setCategoryName(itemKey === 'batch' ? 'Daily spends' : (current?.categoryName ?? null));
     setLabelNames(new Set());
     setWarnedFor(null);
+    setFundKey(itemKey === 'batch' ? null : (current?.remembered?.fundKey ?? null));
   }
+
+  const pickableFunds = funds.filter((f) => f.data.kind === 'normal' || f.data.ownerId === me);
+  const fundById = new Map(funds.map((f) => [f.id, f]));
+  const chosenFund = fundKey ? (fundById.get(fundKey) ?? null) : null;
 
   function pickCategory(name: string | null) {
     setCategoryName(name);
@@ -132,10 +151,11 @@ export default function ReviewScreen() {
   }
 
   /** Batch: no merchant memory (one-off QR payees). Single card: remember the merchant. */
-  function commit(ids: number[], scope: Scope, message: string, remember: boolean) {
+  function commit(ids: number[], scope: Scope, message: string, remember: boolean, fund: string | null = null) {
     const categoryId = categories.find((c) => c.name === categoryName)?.id ?? null;
     const undo = commitReview(ids, scope, categoryId, scope === 'ignore' ? [] : labelIdsFor(labels, labelNames), {
       remember,
+      fundKey: fund,
     });
     saved(undo, { [scope]: ids.length }, message);
   }
@@ -143,7 +163,9 @@ export default function ReviewScreen() {
   function acceptAll() {
     const items = prefilled.map((r) => {
       const scope = flips.get(r.id) ?? r.remembered!.scope;
-      return { id: r.id, scope, categoryId: r.remembered!.categoryId, flipped: flips.has(r.id) };
+      const fund = r.remembered!.fundKey ? fundById.get(r.remembered!.fundKey) : undefined;
+      const fundKeyForRow = fund && fundFitsScope(fund.data.kind, scope) ? fund.id : null;
+      return { id: r.id, scope, categoryId: r.remembered!.categoryId, fundKey: fundKeyForRow, flipped: flips.has(r.id) };
     });
     const counts: Record<Scope, number> = { mine: 0, ours: 0, ignore: 0 };
     for (const i of items) counts[i.scope]++;
@@ -179,8 +201,19 @@ export default function ReviewScreen() {
         hapticWarning();
         return;
       }
+      if (chosenFund && scope !== 'ignore' && !fundFitsScope(chosenFund.data.kind, scope)) {
+        setNotice({ tone: 'warn', text: chosenFund.data.kind === 'guilt_free' ? FUND_NEEDS_MINE : FUND_NEEDS_OURS });
+        hapticWarning();
+        return;
+      }
       const payee = parseNarration(current.description).payee;
-      commit([current.id], scope, confirmationText({ payee }, scope, scope === 'ignore' ? null : categoryName), true);
+      commit(
+        [current.id],
+        scope,
+        confirmationText({ payee }, scope, scope === 'ignore' ? null : categoryName),
+        true,
+        scope === 'ignore' ? null : (chosenFund?.id ?? null)
+      );
     }
   }
 
@@ -287,7 +320,9 @@ export default function ReviewScreen() {
           <ActionBar
             prompt={step === 'batch' ? `Tag all ${small.length} small payments as` : null}
             notice={notice}
-            suggested={step === 'batch' ? 'ours' : null}
+            suggested={
+              step === 'batch' ? 'ours' : chosenFund ? (chosenFund.data.kind === 'guilt_free' ? 'mine' : 'ours') : null
+            }
             canUndo={history.length > 0}
             onScope={act}
             onUndo={undo}
@@ -300,7 +335,17 @@ export default function ReviewScreen() {
     >
       {step !== 'done' && sorted.length > 0 ? <SortedBanner rows={sorted} onReviewIt={reviewIt} /> : null}
 
-      {step === 'prefilled' ? <PrefilledList rows={prefilled} flips={flips} onFlip={flip} /> : null}
+      {step === 'prefilled' ? (
+        <PrefilledList
+          rows={prefilled}
+          flips={flips}
+          onFlip={flip}
+          fundName={(row, scope) => {
+            const f = row.remembered?.fundKey ? fundById.get(row.remembered.fundKey) : undefined;
+            return f && fundFitsScope(f.data.kind, scope) ? fundDisplayName(f.data, me) : null;
+          }}
+        />
+      ) : null}
 
       {step === 'batch' ? (
         <SmallBatch rows={small} onPullOut={(id) => setPulledOut((s) => new Set(s).add(id))}>
@@ -311,6 +356,17 @@ export default function ReviewScreen() {
       {current ? (
         <NeedsYouCard key={current.id} row={current} remaining={needsYou.length - 1}>
           {choices}
+          {pickableFunds.length ? (
+            <FundPicker
+              funds={pickableFunds}
+              value={fundKey}
+              me={me}
+              onChange={(key) => {
+                setFundKey(key);
+                if (notice?.tone === 'warn') setNotice(null);
+              }}
+            />
+          ) : null}
         </NeedsYouCard>
       ) : null}
 
@@ -415,10 +471,12 @@ function PrefilledList({
   rows,
   flips,
   onFlip,
+  fundName,
 }: {
   rows: ReviewRow[];
   flips: ReadonlyMap<number, Scope>;
   onFlip: (row: ReviewRow) => void;
+  fundName: (row: ReviewRow, scope: Scope) => string | null;
 }) {
   return (
     <View style={styles.needsYou}>
@@ -434,7 +492,7 @@ function PrefilledList({
             <Row
               key={row.id}
               title={payee}
-              subtitle={prefilledSubtitle(row, scope)}
+              subtitle={prefilledSubtitle(row, scope, fundName(row, scope))}
               divider={index < rows.length - 1}
               right={
                 <View style={styles.rowRight}>
@@ -929,6 +987,7 @@ function NameSheet({
 }
 
 const styles = StyleSheet.create({
+  fundChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   body: { ...typeTokens.body, color: colors.ink },
@@ -990,3 +1049,28 @@ const styles = StyleSheet.create({
   },
   iconButton: { width: size.touch, height: size.touch, alignItems: 'center', justifyContent: 'center' },
 });
+
+/** "Paid from a fund?" (screens.md §4): "No, regular spend" + funds. */
+function FundPicker({
+  funds,
+  value,
+  me,
+  onChange,
+}: {
+  funds: Fund[];
+  value: string | null;
+  me: string | null;
+  onChange: (key: string | null) => void;
+}) {
+  return (
+    <View>
+      <Text style={styles.label}>Paid from a fund?</Text>
+      <View style={styles.fundChips}>
+        <Chip label="No, regular spend" selected={value === null} onPress={() => onChange(null)} />
+        {funds.map((f) => (
+          <Chip key={f.id} label={fundDisplayName(f.data, me)} selected={value === f.id} onPress={() => onChange(f.id)} />
+        ))}
+      </View>
+    </View>
+  );
+}

@@ -121,10 +121,10 @@ Work top to bottom. Each step ends with tests passing and a short note in `docs/
 - **Done when:** two simulators paired; an Ours row tagged on one appears on the other within seconds; Supabase rows contain only ciphertext.
 
 ### M5 · Spending, funds, savings
-- [ ] Spending screen (Mine | Ours) per §5, incl. waiting-for-partner and guilt-free card.
-- [ ] Funds: CRUD, sheet CSV import for opening balances, balances (logic §4), guilt-free privacy rule.
-- [ ] Savings suggestion (logic §2) and weighted split with overflow + rounding (logic §3); Savings screen per §6.
-- [ ] Settle-up with optional ratio (logic §6).
+- [x] Spending screen (Mine | Ours) per §5, incl. waiting-for-partner and guilt-free card.
+- [x] Funds: CRUD, sheet CSV import for opening balances, balances (logic §4), guilt-free privacy rule.
+- [x] Savings suggestion (logic §2) and weighted split with overflow + rounding (logic §3); Savings screen per §6.
+- [x] Settle-up with optional ratio (logic §6).
 - **Done when:** the worked examples in `logic.md` §2, §3, §6 are passing unit tests and render exactly on screen.
 
 ### M6 · Plan ahead and the ritual
