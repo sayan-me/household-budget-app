@@ -169,5 +169,10 @@ Still open:
 Verification: `npm test` 355/355, typecheck and lint clean (3 old warnings).
 
 Still open:
-- **Spec question for the owner:** on the §5 worked example, "Raise weight to 3" cuts the shortfall from ₹6,000 to about ₹2,700; only "Add ₹6,000 once" clears it. The M6 "Done when" says both fixes clear it. The screen shows the honest number ("Still ₹x short by March").
+- ~~Spec question~~ Answered 7 Dec 2026: keep "Still ₹x short" after Raise weight; logic §5 and the M6 "Done when" updated.
 - Notifications not tested on a phone.
+
+## Follow-ups (7 Dec 2026)
+
+- **Add money to one fund:** fund detail › "Add money" puts an amount straight into a shared fund, not split by weight. It is a top-up counted in the next split still to be made (Savings takes it off the top and says so). Fund detail lists "Added directly". Not offered on guilt-free funds (the amount would be shared). Fixed on the way: top-ups were dated next calendar month and could skip the split they belonged to.
+- **Graphify review findings on PRs 3–7, all checked:** fixed with regression tests (incl. 2 more found on PR 8: a clash could drop the wrong month's unsent split; top-ups on a partner's private fund were visible): stale category after re-sorting, refunds imported before their purchase (2 findings, one cause), blank web screen when the database won't open, two phones splitting the same month (server-side unique slot, opaque to the server), unreadable sheet balances imported as ₹0, one spend paying two costs (fixed in PR 7). Not fixed in code: a replacement phone can't join a full household. Anonymous sign-in gives a new phone a new identity; Apple/Google sign-in (needs the owner) fixes it, since the same account rejoins as the same member.

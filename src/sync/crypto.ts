@@ -52,6 +52,19 @@ function utf8Decode(bytes: Uint8Array): string {
 const toBase64 = (bytes: Uint8Array) => encode(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer);
 const fromBase64 = (text: string) => new Uint8Array(decode(text));
 
+/**
+ * An opaque, per-household label for "the allocation for this month", so the
+ * server can refuse a second one without learning the month: a hash of the
+ * household key and the name. Hex, 32 chars.
+ */
+export function slotFor(key: Uint8Array, name: string): string {
+  const name8 = utf8Encode(name);
+  const input = new Uint8Array(key.length + name8.length);
+  input.set(key);
+  input.set(name8, key.length);
+  return Array.from(nacl.hash(input).slice(0, 16), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 export function seal(value: unknown, key: Uint8Array): Sealed {
   const nonce = randomBytes(nacl.secretbox.nonceLength);
   const box = nacl.secretbox(utf8Encode(JSON.stringify(value)), nonce, key);

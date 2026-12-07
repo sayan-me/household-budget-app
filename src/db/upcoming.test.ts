@@ -6,7 +6,8 @@
 
 import { openRealDb, type RealDb } from './testing/realDb';
 import { addAllocation, addFund, listFunds } from './household';
-import { addCost, addTopUp, autoMarkPaid, listCosts, planState, previewRaiseWeight, raiseWeight, shortfalls } from './upcoming';
+import { addCost, addTopUp, autoMarkPaid, listCosts, planState, previewRaiseWeight, raiseWeight, shortfalls, topUpsFor } from './upcoming';
+import { fundViews } from './funds';
 import { accounts, transactions } from './schema';
 
 let mockDb: RealDb;
@@ -76,4 +77,26 @@ it('one fund spend pays only one cost', () => {
   expect(autoMarkPaid()).toBe(1);
   const unpaid = listCosts().filter((c) => c.dueMonth === '2027-03' && !c.paid);
   expect(unpaid.map((c) => c.name)).toEqual(['Car insurance']);
+});
+
+// Found while adding "Add money" (7 Dec 2026): a top-up was dated next
+// calendar month, so one added before a split skipped that split.
+it('a top-up is counted in the next split still to be made', () => {
+  addTopUp(vehicle, R(5000), null, DEC);
+  // September–November are split, so the next split is December's.
+  expect(topUpsFor('2026-12')).toEqual([expect.objectContaining({ fundId: vehicle, amountPaise: R(5000) })]);
+  expect(topUpsFor('2027-01')).toEqual([]);
+});
+
+it('a guilt-free fund takes no top-up (it would be shared)', () => {
+  const gf = addFund({ name: 'Guilt-free money · You', weight: 1, monthlyTargetPaise: null, openingPaise: 0, kind: 'guilt_free', ownerId: 'me' });
+  expect(() => addTopUp(gf, R(100), null, DEC)).toThrow();
+});
+
+it('Add money shows on the fund and in its balance', () => {
+  const before = fundViews('me').find((v) => v.fund.id === vehicle)!.balancePaise!;
+  addTopUp(vehicle, R(5000), null, DEC);
+  const after = fundViews('me').find((v) => v.fund.id === vehicle)!;
+  expect(after.balancePaise).toBe(before + R(5000));
+  expect(after.topUps).toEqual([expect.objectContaining({ month: '2026-12', amountPaise: R(5000), fromShortfall: false })]);
 });

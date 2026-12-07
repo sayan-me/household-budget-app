@@ -13,6 +13,8 @@ export interface SheetFund {
   weight: 1 | 2 | 3;
   monthlyTargetPaise: number | null;
   openingPaise: number;
+  /** Set when a number couldn't be read: the row is shown but not imported. */
+  problem: string | null;
 }
 
 const find = (headers: string[], words: RegExp) => {
@@ -54,11 +56,19 @@ export function parseFundSheet(
     const w = cols.weight === null ? 1 : Math.round(Number((row[cols.weight] ?? '').trim()) || 1);
     const target = cols.target === null ? 0 : sheetAmount(row[cols.target]);
     const balance = cols.balance === null ? 0 : sheetAmount(row[cols.balance]);
+    // An unreadable number used to import as ₹0 (Graphify review on PR 6).
+    const problem =
+      balance === null
+        ? `Can't read the balance “${(row[cols.balance!] ?? '').trim()}”. Not imported.`
+        : target === null
+          ? `Can't read the target “${(row[cols.target!] ?? '').trim()}”. Not imported.`
+          : null;
     funds.push({
       name,
       weight: Math.min(3, Math.max(1, w)) as 1 | 2 | 3,
       monthlyTargetPaise: target ? target : null,
       openingPaise: balance ?? 0,
+      problem,
     });
   }
   return { funds, skipped };

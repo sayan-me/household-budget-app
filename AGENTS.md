@@ -132,7 +132,7 @@ Work top to bottom. Each step ends with tests passing and a short note in `docs/
 - [x] Home screen per §2 (step statuses, shortfall banner).
 - [x] Agenda per §8 with decision notes history.
 - [x] Monthly reminder notification; Settings per §9.
-- **Done when:** logic §5 worked example shows "₹6,000 short" on Funds, Home and Agenda; both fixes clear it.
+- **Done when:** logic §5 worked example shows "₹6,000 short" on Funds, Home and Agenda; "Add ₹6,000 once" clears it and "Raise weight to 3" leaves "Still ₹2,700 short" (owner-confirmed 7 Dec 2026).
 
 ### M7 · Safety net and ship
 - [ ] Encrypted local backup/restore of Mine data.

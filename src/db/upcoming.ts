@@ -3,6 +3,7 @@
 
 import { deleteItem, getItem, listFunds, listItems, putItem, updateFund, type AllocationData, type TopUpData, type UpcomingCostData } from './household';
 import { fundViews, listWithdrawals } from './funds';
+import { nextSplitMonth } from './savings';
 import { addMonths, monthKey } from '../domain/months';
 import {
   isPaidBy,
@@ -106,8 +107,13 @@ export function raiseWeight(fundId: string): () => void {
 }
 
 /** Fix 2: an extra top-up of exactly the shortfall, counted in next month's split. Returns an undo. */
-export function addTopUp(fundId: string, amountPaise: number, costId: string, today: Date): () => void {
-  const id = putItem<TopUpData>('topup', { fundId, amountPaise, month: addMonths(monthKey(today), 1), costId });
+export function addTopUp(fundId: string, amountPaise: number, costId: string | null, today: Date): () => void {
+  // Counted in the next split still to be made. It used to be next calendar
+  // month, so a top-up added before November's split skipped it (found while
+  // adding "Add money", 7 Dec 2026).
+  // Top-ups are shared items: a guilt-free fund's would tell the partner.
+  if (getItem<{ kind: string }>(fundId)?.data.kind === 'guilt_free') throw new Error('Guilt-free funds take no top-ups.');
+  const id = putItem<TopUpData>('topup', { fundId, amountPaise, month: nextSplitMonth(today), costId });
   return () => deleteItem(id);
 }
 

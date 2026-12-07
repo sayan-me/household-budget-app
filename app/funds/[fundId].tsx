@@ -1,16 +1,20 @@
 import { useCallback, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, TextInput } from 'react-native';
 
 import { Button, Card, MoneyText, Row, Screen } from '../../src/components';
 import { FundForm } from '../../src/components/FundForm';
 import { fundViews, listWithdrawals, type FundView, type Withdrawal } from '../../src/db/funds';
 import { getPrivateOpening, setPrivateOpening, updateFund } from '../../src/db/household';
+import { nextSplitMonth } from '../../src/db/savings';
+import { addTopUp } from '../../src/db/upcoming';
+import { formatINR } from '../../src/domain/money';
+import { groupTyped, parseTypedAmount } from '../../src/domain/savings';
 import { formatShortDate } from '../../src/domain/review';
 import { monthName } from '../../src/domain/months';
 import { fundDisplayName } from '../../src/domain/funds';
 import { getDeviceId } from '../../src/sync/household';
-import { colors, space, type as typeTokens } from '../../src/theme/tokens';
+import { colors, radius, size, space, type as typeTokens } from '../../src/theme/tokens';
 
 // Fund detail (navigation.md: "history of allocations + withdrawals – light,
 // list only") with edit name / weight / target.
@@ -20,6 +24,9 @@ export default function FundDetailScreen() {
   const [withdrawals, setWithdrawals] = useState<Withdrawal[]>([]);
   const [editing, setEditing] = useState(false);
   const [me, setMe] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const [addPaise, setAddPaise] = useState<number | null>(null);
+  const [added, setAdded] = useState<{ amountPaise: number; undo: () => void } | null>(null);
 
   const load = useCallback(() => {
     void getDeviceId().then((id) => {
@@ -35,6 +42,18 @@ export default function FundDetailScreen() {
   const d = view.fund.data;
   const isPrivate = view.balancePaise === null;
   const isMyGuiltFree = d.kind === 'guilt_free' && !isPrivate;
+  // Top-ups are shared items, so only shared funds take them; a guilt-free
+  // fund's balance stays private (change it with Edit fund).
+  const canAddMoney = d.kind === 'normal';
+
+  function saveAdd() {
+    if (!view || !addPaise) return;
+    const undo = addTopUp(view.fund.id, addPaise, null, new Date());
+    setAdded({ amountPaise: addPaise, undo });
+    setAdding(false);
+    setAddPaise(null);
+    load();
+  }
 
   if (editing) {
     return (
@@ -69,6 +88,60 @@ export default function FundDetailScreen() {
         )}
         {view.overdrawn ? <Text style={styles.warn}>Overdrawn</Text> : null}
       </Card>
+
+      {added ? (
+        <Card variant="good">
+          <Text style={styles.strong}>{formatINR(added.amountPaise)} added to {d.name}</Text>
+          <Button
+            variant="link"
+            label="Undo"
+            onPress={() => {
+              added.undo();
+              setAdded(null);
+              load();
+            }}
+          />
+        </Card>
+      ) : null}
+
+      {canAddMoney && adding ? (
+        <Card>
+          <Text style={styles.label}>Amount to add</Text>
+          <TextInput
+            value={groupTyped(addPaise)}
+            onChangeText={(t) => setAddPaise(parseTypedAmount(t))}
+            keyboardType="number-pad"
+            placeholder="₹"
+            placeholderTextColor={colors.inkMuted}
+            accessibilityLabel="Amount to add in rupees"
+            style={styles.input}
+            autoFocus
+          />
+          <Text style={styles.caption}>
+            Goes straight into {d.name}, not split by weight. It comes out of {monthName(nextSplitMonth(new Date()))}&apos;s savings before the rest is split.
+          </Text>
+          <Button label={addPaise ? `Add ${formatINR(addPaise)}` : 'Add money'} disabled={!addPaise} onPress={saveAdd} />
+          <Button variant="link" label="Cancel" onPress={() => setAdding(false)} />
+        </Card>
+      ) : null}
+      {canAddMoney && !adding ? <Button variant="secondary" label="Add money" onPress={() => setAdding(true)} /> : null}
+
+      {view.topUps.length ? (
+        <>
+          <Text style={styles.section}>Added directly</Text>
+          <Card variant="list">
+            {view.topUps.map((t, i) => (
+              <Row
+                key={t.id}
+                title={`${monthName(t.month)} ${t.month.slice(0, 4)}`}
+                subtitle={t.fromShortfall ? 'Shortfall top-up' : 'Added directly'}
+                right={<MoneyText paise={t.amountPaise} sign="always" style={styles.body} />}
+                divider={i < view.topUps.length - 1}
+              />
+            ))}
+          </Card>
+        </>
+      ) : null}
 
       <Text style={styles.section}>Added from savings</Text>
       <Card variant="list">
@@ -123,4 +196,17 @@ const styles = StyleSheet.create({
   warn: { ...typeTokens.small, color: colors.warn },
   section: { ...typeTokens.overline, color: colors.inkMuted, marginTop: space.s },
   body: { ...typeTokens.body, color: colors.ink },
+  strong: { ...typeTokens.bodyStrong, color: colors.goodInk },
+  label: { ...typeTokens.small, color: colors.inkMuted },
+  caption: { ...typeTokens.small, color: colors.inkMuted },
+  input: {
+    ...typeTokens.amount,
+    color: colors.ink,
+    minHeight: size.input,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.control,
+    paddingHorizontal: space.m,
+    marginVertical: space.s,
+  },
 });

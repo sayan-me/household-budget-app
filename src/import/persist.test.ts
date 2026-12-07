@@ -91,6 +91,16 @@ describe('importRows (real SQLite)', () => {
     expect(rowsOf(id)[0]).toMatchObject({ kind: 'refund', linkedTxnId: null });
   });
 
+  // Graphify review on PR 3: a refund imported before its purchase stayed
+  // unlinked (and in Review) after the purchase came in a later statement.
+  it('links an earlier refund once its purchase is imported later', async () => {
+    const id = addAccount('card');
+    await importRows(id, [{ date: '2026-10-11', description: 'FLIPKART INTERNETBENGALURU', amountPaise: 500_00, direction: 'credit' }]);
+    await importRows(id, [{ date: '2026-10-09', description: 'FLIPKART INTERNETBENGALURU', amountPaise: 500_00, direction: 'debit' }]);
+    const purchase = rowsOf(id).find((r) => r.direction === 'debit')!;
+    expect(rowsOf(id).find((r) => r.direction === 'credit')).toMatchObject({ kind: 'refund', linkedTxnId: purchase.id });
+  });
+
   it('a debit on an EMI account is a loan EMI, matched to the loan by amount', async () => {
     const loanId = mockDb.insert(loans).values({ name: 'Car loan', emiAmountPaise: 9500_00, scope: 'ours' }).returning({ id: loans.id }).get().id;
     const id = addAccount('bank', true);
@@ -114,5 +124,15 @@ describe('reclassifyUnreviewed', () => {
     const [a, b] = rowsOf(id);
     expect(a.kind).toBe('spend');
     expect(b.kind).toBe('loan_emi');
+  });
+
+  // Graphify review on PR 3: re-sorting a Fees row into a loan EMI kept "Fees".
+  it('clears a category the new kind no longer has', async () => {
+    const id = addAccount('bank');
+    await importRows(id, [{ date: '2026-10-05', description: 'IGST ON ANNUAL FEE', amountPaise: 9500_00, direction: 'debit' }]);
+    expect(rowsOf(id)[0].categoryId).not.toBeNull();
+    mockDb.update(accounts).set({ isEmiAccount: true }).where(eq(accounts.id, id)).run();
+    reclassifyUnreviewed(id);
+    expect(rowsOf(id)[0]).toMatchObject({ kind: 'loan_emi', categoryId: null });
   });
 });

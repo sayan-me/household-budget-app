@@ -24,8 +24,17 @@ SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   // Always true on phones; on the web test build, waits for SQLite's worker.
-  const ready = useDatabaseReady();
+  const { ready, error } = useDatabaseReady();
+  if (error) return <DatabaseError reason={error} />;
   return ready ? <AppWithDatabase /> : null;
+}
+
+export function DatabaseError({ reason }: { reason: string }) {
+  return (
+    <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Text>Couldn&apos;t open the local database: {reason}</Text>
+    </View>
+  );
 }
 
 function AppWithDatabase() {
@@ -65,12 +74,7 @@ function AppWithDatabase() {
   }, [loaded, migrationsState.success]);
 
   if (migrationsState.error) {
-    const reason = describeMigrationError(migrationsState.error);
-    return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <Text>Couldn&apos;t open the local database: {reason}</Text>
-      </View>
-    );
+    return <DatabaseError reason={describeMigrationError(migrationsState.error)} />;
   }
 
   if ((!loaded && !error) || !migrationsState.success) {

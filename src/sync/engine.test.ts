@@ -17,7 +17,7 @@ import { importRows } from '../import/persist';
 import { generateHouseholdKey, open } from './crypto';
 import { AllocationConflictError, SyncEngine, type LocalStore } from './engine';
 import { listPartnerItems, sqliteStore } from './localStore';
-import { MemoryServer } from './transport';
+import { MemoryServer, SlotTakenError } from './transport';
 import type { ContributionData, OursTxnData, SharedItem } from './payload';
 
 let mockDb: RealDb;
@@ -200,6 +200,45 @@ describe('allocations: one per month (AGENTS.md M4)', () => {
     const b = new SyncEngine({ transport: server.transport(), store: memoryStore([allocation('phone-b:allocation:1', '2026-09')]), householdId: HOUSEHOLD, deviceId: 'phone-b', key });
     await a.push();
     await expect(b.push()).rejects.toThrow(AllocationConflictError);
+  });
+
+  // Graphify review on PR 5: if both phones pull before either pushes, both
+  // local checks pass. The server must refuse the second one.
+  it('the server refuses the second split even when both phones checked first', async () => {
+    const server = new MemoryServer();
+    const key = generateHouseholdKey();
+    const stale = { ...server.transport(), pull: async () => ({ rows: [], cursor: null }) };
+    const a = new SyncEngine({ transport: server.transport(), store: memoryStore([allocation('phone-a:allocation:1', '2026-09')]), householdId: HOUSEHOLD, deviceId: 'phone-a', key });
+    const b = new SyncEngine({ transport: stale, store: memoryStore([allocation('phone-b:allocation:1', '2026-09')]), householdId: HOUSEHOLD, deviceId: 'phone-b', key });
+    await a.push();
+    await expect(b.push()).rejects.toThrow(AllocationConflictError);
+    expect([...server.rows.values()].filter((r) => r.type === 'allocation' && !r.deleted)).toHaveLength(1);
+    // The slot says nothing readable about the month.
+    expect([...server.rows.values()][0].slot).toMatch(/^[0-9a-f]{32}$/);
+  });
+
+  // Graphify review on PR 8: Supabase can't say which row of a batch clashed,
+  // so the wrong month's split could be dropped.
+  it('names the month that clashed when two splits go at once', async () => {
+    const server = new MemoryServer();
+    const key = generateHouseholdKey();
+    const mem = server.transport();
+    // Like Supabase: refuses the whole batch without naming the row.
+    const vague = { ...mem, pull: async () => ({ rows: [], cursor: null }), push: async (rows: Parameters<typeof mem.push>[0]) => {
+      try { await mem.push(rows); } catch (e) { if (e instanceof SlotTakenError) throw new SlotTakenError(null); throw e; }
+    } };
+    const a = new SyncEngine({ transport: mem, store: memoryStore([allocation('phone-a:allocation:1', '2026-10')]), householdId: HOUSEHOLD, deviceId: 'phone-a', key });
+    await a.push();
+    const b = new SyncEngine({
+      transport: vague,
+      store: memoryStore([allocation('phone-b:allocation:9', '2026-09'), allocation('phone-b:allocation:10', '2026-10')]),
+      householdId: HOUSEHOLD,
+      deviceId: 'phone-b',
+      key,
+    });
+    await expect(b.push()).rejects.toMatchObject({ name: 'AllocationConflictError', month: '2026-10' });
+    // September's split still reached the server.
+    expect(server.rows.has('phone-b:allocation:9')).toBe(true);
   });
 
   it('a different month is fine', async () => {

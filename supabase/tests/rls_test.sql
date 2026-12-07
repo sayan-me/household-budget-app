@@ -1,7 +1,7 @@
 -- RLS policy tests (pgTAP). Run with the Supabase CLI against a local stack:
 --   supabase start && supabase test db
 begin;
-select plan(11);
+select plan(13);
 
 -- Three signed-up users: A and B share a household, C is a stranger.
 insert into auth.users (id, email) values
@@ -44,6 +44,21 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 delete from public.shared_items;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select is((select count(*)::int from public.shared_items), 1, 'nobody can hard-delete: deletions are tombstones');
+
+-- One live allocation per slot (month); a tombstone frees it.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.shared_items (id, household_id, author_id, type, ciphertext, nonce, updated_at, slot)
+values ('dev-a:allocation:1', '11111111-1111-4111-8111-111111111111', 'dev-a', 'allocation', 'eA==', 'eA==', now(), 'slot-nov');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select throws_ok($$
+  insert into public.shared_items (id, household_id, author_id, type, ciphertext, nonce, updated_at, slot)
+  values ('dev-b:allocation:1', '11111111-1111-4111-8111-111111111111', 'dev-b', 'allocation', 'eA==', 'eA==', now(), 'slot-nov')
+$$, '23505', null, 'a second allocation for the same month is refused');
+update public.shared_items set deleted = true where id = 'dev-a:allocation:1';
+select lives_ok($$
+  insert into public.shared_items (id, household_id, author_id, type, ciphertext, nonce, updated_at, slot)
+  values ('dev-b:allocation:2', '11111111-1111-4111-8111-111111111111', 'dev-b', 'allocation', 'eA==', 'eA==', now(), 'slot-nov')
+$$, 'after an undo the month is free again');
 
 select * from finish();
 rollback;

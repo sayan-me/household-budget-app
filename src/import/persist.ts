@@ -52,6 +52,18 @@ export async function importRows(
         .get();
       if (c.kind === 'refund') refunds.push({ id: inserted.id, rule: c.rule });
     }
+    // Refunds from an earlier statement whose purchase only arrives now
+    // (Graphify review on PR 3: they stayed unlinked and sat in Review).
+    const waiting = tx
+      .select()
+      .from(transactions)
+      .where(and(eq(transactions.accountId, accountId), eq(transactions.kind, 'refund'), isNull(transactions.linkedTxnId), isNull(transactions.reviewedAt)))
+      .all()
+      .filter((r) => !refunds.some((n) => n.id === r.id));
+    for (const row of waiting) {
+      const c = classify(row, context.account, context.loans);
+      if (c.kind === 'refund') refunds.push({ id: row.id, rule: c.rule });
+    }
     linkRefunds(tx, accountId, refunds);
   });
 
@@ -83,7 +95,9 @@ export function reclassifyUnreviewed(accountId?: number): number {
         const c = classify(row, context.account, context.loans);
         if (c.kind !== row.kind || c.loanId !== row.loanId) changed++;
         tx.update(transactions)
-          .set({ kind: c.kind, loanId: c.loanId, linkedTxnId: null })
+          // The category follows the new kind: a row re-sorted from Fees to a
+          // loan EMI used to keep "Fees" (Graphify review on PR 3).
+          .set({ kind: c.kind, loanId: c.loanId, linkedTxnId: null, categoryId: c.category ? (context.categoryIds.get(c.category) ?? null) : null })
           .where(eq(transactions.id, row.id))
           .run();
         if (c.kind === 'refund') refunds.push({ id: row.id, rule: c.rule });

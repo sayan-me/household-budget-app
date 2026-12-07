@@ -88,6 +88,8 @@ export interface FundView {
   overdrawn: boolean;
   allocations: { month: string; sharePaise: number; weight?: number; totalWeight?: number }[];
   lastWithdrawal: Withdrawal | null;
+  /** Money added straight to this fund (Add money, or a shortfall fix), newest first. */
+  topUps: { id: string; month: string; amountPaise: number; fromShortfall: boolean }[];
 }
 
 export function fundViews(viewerId: string): FundView[] {
@@ -113,6 +115,12 @@ export function fundViews(viewerId: string): FundView[] {
       overdrawn: visible.show === 'balance' && overdrawn,
       allocations: allocs,
       lastWithdrawal: visible.show === 'balance' ? (mine[0] ?? null) : null,
+      // Graphify review on PR 8: the partner could see top-up amounts on a
+      // private (guilt-free) fund.
+      topUps: topUps
+        .filter((t) => visible.show === 'balance' && t.data.fundId === fund.id)
+        .map((t) => ({ id: t.id, month: t.data.month, amountPaise: t.data.amountPaise, fromShortfall: !!t.data.costId }))
+        .sort((a, b) => b.month.localeCompare(a.month)),
     };
   });
 }
