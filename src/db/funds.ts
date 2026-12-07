@@ -115,8 +115,10 @@ export function fundViews(viewerId: string): FundView[] {
       overdrawn: visible.show === 'balance' && overdrawn,
       allocations: allocs,
       lastWithdrawal: visible.show === 'balance' ? (mine[0] ?? null) : null,
+      // Graphify review on PR 8: the partner could see top-up amounts on a
+      // private (guilt-free) fund.
       topUps: topUps
-        .filter((t) => t.data.fundId === fund.id)
+        .filter((t) => visible.show === 'balance' && t.data.fundId === fund.id)
         .map((t) => ({ id: t.id, month: t.data.month, amountPaise: t.data.amountPaise, fromShortfall: !!t.data.costId }))
         .sort((a, b) => b.month.localeCompare(a.month)),
     };

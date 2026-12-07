@@ -58,17 +58,23 @@ export class SyncEngine {
         ...sealed,
       };
     });
-    try {
-      await transport.push(rows);
-    } catch (error) {
-      // Both phones pulled, both found the month free, and the other phone's
-      // push landed first: the server refused ours (Graphify review on PR 5).
-      if (!(error instanceof SlotTakenError)) throw error;
-      const lost = items.find((i, n) => i.type === 'allocation' && (error.slot === null || rows[n].slot === error.slot));
-      const month = (lost?.data as { month?: string } | null)?.month;
-      if (month) throw new AllocationConflictError(month);
-      throw error;
+    // Live allocations go one at a time, so a refused one names its own month
+    // (Graphify review on PR 8: in one batch, Supabase can't say which row
+    // clashed, and the wrong month's split could be dropped).
+    const single = rows.map((r, n) => ({ r, item: items[n] })).filter(({ r }) => r.slot && !r.deleted);
+    for (const { r, item } of single) {
+      try {
+        await transport.push([r]);
+      } catch (error) {
+        // Both phones pulled, both found the month free, and the other phone's
+        // push landed first: the server refused ours (Graphify review on PR 5).
+        const month = (item.data as { month?: string } | null)?.month;
+        if (error instanceof SlotTakenError && month) throw new AllocationConflictError(month);
+        throw error;
+      }
     }
+    const rest = rows.filter((r) => !(r.slot && !r.deleted));
+    if (rest.length) await transport.push(rest);
     store.markSent(items);
     store.setMeta(LAST_SYNC, new Date().toISOString());
     return rows.length;

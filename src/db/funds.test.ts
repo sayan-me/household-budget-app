@@ -10,7 +10,7 @@ import { eq } from 'drizzle-orm';
 import { openRealDb, type RealDb } from './testing/realDb';
 import { accounts, categories, loans, sharedCache, transactions } from './schema';
 import { commitReview, listUnreviewed, undoReview } from './review';
-import { addAllocation, addFund, dropUnsentAllocation, allocationFor, AllocationExistsError } from './household';
+import { addAllocation, addFund, dropUnsentAllocation, allocationFor, AllocationExistsError, putItem, type TopUpData } from './household';
 import { fundViews } from './funds';
 import { contributionBreakdown, monthsWithData, spendsFor, totalFor } from './month';
 import { importRows } from '../import/persist';
@@ -107,6 +107,14 @@ describe('fund balances (logic §4)', () => {
     expect(views.Vacation).toMatchObject({ balancePaise: R(-500), overdrawn: true });
     expect(views['Guilt-free money · Partner'].balancePaise).toBeNull();
     expect(views['Guilt-free money · You'].balancePaise).toBe(R(300));
+  });
+
+  // Graphify review on PR 8: top-ups on a partner's private fund were listed.
+  it("hides top-ups on the partner's private fund", () => {
+    const gf = addFund({ name: 'Guilt-free money · Partner', weight: 1, monthlyTargetPaise: null, openingPaise: 0, kind: 'guilt_free', ownerId: 'them' });
+    putItem<TopUpData>('topup', { fundId: gf, amountPaise: R(700), month: '2026-11', costId: null });
+    expect(fundViews('me').find((v) => v.fund.id === gf)!.topUps).toEqual([]);
+    expect(fundViews('them').find((v) => v.fund.id === gf)!.topUps).toHaveLength(1);
   });
 });
 

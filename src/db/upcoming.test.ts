@@ -88,6 +88,11 @@ it('a top-up is counted in the next split still to be made', () => {
   expect(topUpsFor('2027-01')).toEqual([]);
 });
 
+it('a guilt-free fund takes no top-up (it would be shared)', () => {
+  const gf = addFund({ name: 'Guilt-free money · You', weight: 1, monthlyTargetPaise: null, openingPaise: 0, kind: 'guilt_free', ownerId: 'me' });
+  expect(() => addTopUp(gf, R(100), null, DEC)).toThrow();
+});
+
 it('Add money shows on the fund and in its balance', () => {
   const before = fundViews('me').find((v) => v.fund.id === vehicle)!.balancePaise!;
   addTopUp(vehicle, R(5000), null, DEC);
