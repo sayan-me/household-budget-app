@@ -2,9 +2,9 @@
 // Last write wins by updatedAt, except allocations: one per month, checked
 // before a new one is sent. Everything is sealed before it leaves.
 
-import { open, seal } from './crypto';
+import { open, seal, slotFor } from './crypto';
 import type { SharedItem } from './payload';
-import type { EncryptedRow, Transport } from './transport';
+import { SlotTakenError, type EncryptedRow, type Transport } from './transport';
 
 export interface LocalStore {
   /** Ours items changed since they were last sent (plus tombstones). */
@@ -54,10 +54,21 @@ export class SyncEngine {
         type: item.type,
         updatedAt: item.updatedAt,
         deleted: item.deleted,
+        slot: item.type === 'allocation' ? slotFor(key, `allocation:${(item.data as { month?: string } | null)?.month ?? item.id}`) : null,
         ...sealed,
       };
     });
-    await transport.push(rows);
+    try {
+      await transport.push(rows);
+    } catch (error) {
+      // Both phones pulled, both found the month free, and the other phone's
+      // push landed first: the server refused ours (Graphify review on PR 5).
+      if (!(error instanceof SlotTakenError)) throw error;
+      const lost = items.find((i, n) => i.type === 'allocation' && (error.slot === null || rows[n].slot === error.slot));
+      const month = (lost?.data as { month?: string } | null)?.month;
+      if (month) throw new AllocationConflictError(month);
+      throw error;
+    }
     store.markSent(items);
     store.setMeta(LAST_SYNC, new Date().toISOString());
     return rows.length;

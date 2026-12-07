@@ -41,10 +41,10 @@ export default function ImportFundsScreen() {
   const headers = rows?.[0] ?? [];
   const existing = new Set(listFunds({ includeArchived: true }).map((f) => f.data.name.toLowerCase()));
   const result = rows && cols ? parseFundSheet(rows, cols) : null;
-  const fresh: SheetFund[] = result ? result.funds.filter((f) => !existing.has(f.name.toLowerCase())) : [];
+  const fresh: SheetFund[] = result ? result.funds.filter((f) => !f.problem && !existing.has(f.name.toLowerCase())) : [];
 
   function save() {
-    fresh.forEach((f, i) => addFund({ ...f, kind: 'normal', ownerId: null, sortOrder: existing.size + i }));
+    fresh.forEach(({ problem: _problem, ...f }, i) => addFund({ ...f, kind: 'normal', ownerId: null, sortOrder: existing.size + i }));
     router.back();
   }
 
@@ -84,7 +84,7 @@ export default function ImportFundsScreen() {
                 key={`${f.name}-${i}`}
                 left={<WeightDots weight={f.weight} />}
                 title={f.name}
-                subtitle={existing.has(f.name.toLowerCase()) ? 'Already a fund, skipped' : undefined}
+                subtitle={f.problem ?? (existing.has(f.name.toLowerCase()) ? 'Already a fund, skipped' : undefined)}
                 right={<MoneyText paise={f.openingPaise} style={styles.body} />}
                 divider={i < (result?.funds.length ?? 0) - 1}
               />

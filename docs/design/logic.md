@@ -99,6 +99,7 @@ Show costs due in the next 6 months on Funds, the next 60 days in the Agenda, an
 
 Two fixes, never automatic:
 - **Raise weight** (only if weight < 3): set weight +1, recompute the projection with the new weight share; show "Covered by March" or the new smaller shortfall. Mention the cost to others: "Other funds get about ₹X less each month", where X = per-weight-point share before minus after.
+  Worked example (owner-confirmed 7 Dec 2026): weight 2 → 3 of 17 → 18 makes the estimate 2,640 × (3/18) ÷ (2/17) = ₹3,740 a month → projected 10,080 + 3,740 × 3 = ₹21,300 → **still ₹2,700 short**. Raising a weight doesn't always clear a shortfall; the app says so ("Still ₹2,700 short by March") instead of hiding it.
 - **Add ₹N once**: creates an `extra_topup` of exactly the shortfall on that fund, counted in the next allocation.
 
 **Mark as paid:** when a transaction tagged to the linked fund is within ±10% of the cost amount and dated in the due month ±1, mark the cost paid; yearly costs roll forward 12 months.

@@ -5,6 +5,7 @@ import { contributionBreakdown, monthsWithData, type ContributionBreakdown } fro
 import { listPartnerItems } from '../sync/localStore';
 import type { ContributionData } from '../sync/payload';
 import { contribution, householdSuggestion, type Suggestion } from '../domain/savings';
+import { addMonths, defaultMonth } from '../domain/months';
 
 export interface SavingsState {
   month: string;
@@ -43,6 +44,15 @@ export function savingsState(month: string): SavingsState {
  * months, a phone with no import of its own opened on the wrong month
  * (browser test, 6 Dec 2026).
  */
+/**
+ * The split that money added to a fund today is counted in: the month the
+ * Savings screen opens on, or the one after if that month is already split.
+ */
+export function nextSplitMonth(today: Date): string {
+  const month = defaultMonth(householdMonths(), today);
+  return allocationFor(month) ? addMonths(month, 1) : month;
+}
+
 export function householdMonths(): string[] {
   const months = new Set(monthsWithData());
   for (const c of listPartnerItems<ContributionData>('contribution')) months.add(c.data.month);

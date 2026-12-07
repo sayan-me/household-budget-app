@@ -94,3 +94,12 @@ Remaining M0 device checks (needs a phone/emulator; none available in this envir
 - **Agenda step 1** "saved" is the month's confirmed split, else the suggestion. "Paid from funds" counts shared funds only (guilt-free spending stays private). "Coming up in 60 days" = due this month or the next two.
 - **Agenda leave confirm** is an inline card ("Leave the Money Date? Your place isn't saved." · Stay / Leave), new copy. The Done screen without a reminder says "Set a reminder in Settings for next month." (new copy).
 - **Reminder notification copy** is new: "Money Date tonight" / "15 minutes together: import, review, split, talk." Each phone schedules its own next 12 reminders when the shared setting changes. Web has no notifications.
+
+## Follow-ups (7 Dec 2026)
+
+- **Raise weight** keeps showing the true remaining shortfall (owner-confirmed). logic §5 has the worked example.
+- **Add money** (new copy: "Add money", "Amount to add", "Goes straight into {fund}, not split by weight. It comes out of {Month}'s savings before the rest is split.", "₹x added to {fund}", "Added directly", "Shortfall top-up") is a shared top-up item, so only shared funds offer it.
+- **Which split a top-up counts in:** the month Savings opens on, or the next one if that month is already split (was: next calendar month).
+- **One allocation per month on the server:** each allocation row carries `slot` = first 16 bytes of SHA-512(household key ‖ "allocation:{month}") in hex. A partial unique index on (household_id, slot) for live rows refuses a second split; a tombstone frees it. The server can't read the month.
+- **Replacing a lost phone** waits for Apple/Google sign-in: with anonymous sign-in a new phone is a third identity and is refused as "full".
+- **Fund sheet:** a row whose balance or target can't be read is shown with the reason and not imported.

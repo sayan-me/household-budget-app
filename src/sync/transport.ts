@@ -11,6 +11,40 @@ export interface EncryptedRow {
   nonce: string;
   updatedAt: string;
   deleted: boolean;
+  /**
+   * Opaque uniqueness key (allocations: one per household per month). The
+   * server refuses a row whose slot another live row already holds.
+   */
+  slot?: string | null;
+}
+
+/** The server refused a push: another live row holds this slot. Nothing in the batch was saved. */
+export class SlotTakenError extends Error {
+  constructor(readonly slot: string | null) {
+    super('Another row already holds this slot.');
+    this.name = 'SlotTakenError';
+  }
+}
+
+/** Which row in a batch would clash with the server's live rows (or each other). */
+export function findSlotClash(
+  existing: Iterable<EncryptedRow>,
+  rows: EncryptedRow[]
+): string | null {
+  const held = new Map<string, string>();
+  for (const r of existing) if (r.slot && !r.deleted) held.set(`${r.householdId}|${r.slot}`, r.id);
+  for (const r of rows) {
+    const k = `${r.householdId}|${r.slot}`;
+    if (r.deleted) {
+      if (held.get(k) === r.id) held.delete(k);
+      continue;
+    }
+    if (!r.slot) continue;
+    const owner = held.get(k);
+    if (owner && owner !== r.id) return r.slot;
+    held.set(k, r.id);
+  }
+  return null;
 }
 
 export interface PullResult {
@@ -49,6 +83,8 @@ export class MemoryServer {
       },
       memberCount: async (householdId) => this.members.get(householdId)?.size ?? 0,
       push: async (rows) => {
+        const clash = findSlotClash(this.rows.values(), rows);
+        if (clash) throw new SlotTakenError(clash);
         for (const row of rows) this.rows.set(row.id, { ...row, seq: ++this.seq });
         for (const l of this.listeners) l(rows[0]?.householdId ?? '');
       },

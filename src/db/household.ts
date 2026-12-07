@@ -41,7 +41,7 @@ export interface AllocationData {
 export interface TopUpData {
   fundId: string;
   amountPaise: number;
-  /** The split it is counted in (the month after it was added). */
+  /** The split it is counted in (nextSplitMonth when it was added). */
   month: string;
   costId?: string | null;
 }

@@ -9,7 +9,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 import { getSecret, setSecret, deleteSecret } from './secrets';
-import type { EncryptedRow, JoinResult, Transport } from './transport';
+import { SlotTakenError, type EncryptedRow, type JoinResult, type Transport } from './transport';
 
 const authStorage = {
   getItem: (key: string) => getSecret(`sb.${key}`),
@@ -66,8 +66,11 @@ export function supabaseTransport(url: string, anonKey: string): Transport {
           nonce: r.nonce,
           updated_at: r.updatedAt,
           deleted: r.deleted,
+          slot: r.slot ?? null,
         }))
       );
+      // 23505 = unique violation on (household_id, slot): the other phone won.
+      if (error?.code === '23505') throw new SlotTakenError(rows.find((r) => r.slot && !r.deleted)?.slot ?? null);
       if (error) throw error;
     },
     async pull(householdId, cursor) {

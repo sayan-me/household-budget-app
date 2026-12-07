@@ -47,6 +47,19 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && url.pathname === '/items') {
       const body = await readJson(req);
+      // Same rule as the Supabase unique index: one live row per slot.
+      const held = new Map();
+      for (const r of rows.values()) if (r.slot && !r.deleted) held.set(`${r.householdId}|${r.slot}`, r.id);
+      for (const r of body.rows ?? []) {
+        const k = `${r.householdId}|${r.slot}`;
+        if (r.deleted) {
+          if (held.get(k) === r.id) held.delete(k);
+          continue;
+        }
+        if (!r.slot) continue;
+        if (held.has(k) && held.get(k) !== r.id) return send(res, 409, { error: 'slot_taken', slot: r.slot });
+        held.set(k, r.id);
+      }
       for (const row of body.rows ?? []) rows.set(row.id, { ...row, seq: ++seq });
       return send(res, 200, { ok: true });
     }

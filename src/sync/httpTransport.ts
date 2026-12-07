@@ -1,7 +1,7 @@
 // Talks to scripts/sync-mock-server.mjs: a stand-in for Supabase used to test
 // two "phones" (two browser windows) on one laptop. Set
 // EXPO_PUBLIC_SYNC_MOCK_URL=http://localhost:8787 to use it.
-import type { EncryptedRow, JoinResult, PullResult, Transport } from './transport';
+import { SlotTakenError, type EncryptedRow, type JoinResult, type PullResult, type Transport } from './transport';
 
 export function httpTransport(baseUrl: string): Transport {
   const call = async <T,>(path: string, body?: unknown): Promise<T> => {
@@ -10,6 +10,7 @@ export function httpTransport(baseUrl: string): Transport {
       headers: { 'content-type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+    if (res.status === 409) throw new SlotTakenError(((await res.json()) as { slot?: string }).slot ?? null);
     if (!res.ok) throw new Error(`Sync server answered ${res.status}`);
     return (await res.json()) as T;
   };
